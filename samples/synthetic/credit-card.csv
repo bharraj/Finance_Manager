@@ -1,0 +1,5 @@
+date,description,amount,currency,type,category,transaction_id
+2026-11-08,"Example Grocery, Downtown",-84.20,CAD,expense,Groceries,card-01
+2026-11-10,Example grocery refund,20.00,CAD,refund,Groceries,card-02
+2026-11-12,Example software,-30.50,CAD,expense,Software,card-03
+2026-11-21,Example payment received,500.00,CAD,transfer,,card-04
