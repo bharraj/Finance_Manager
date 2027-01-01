@@ -2,21 +2,52 @@
 
 A local-first C# and SQLite starter for importing chequing and credit-card transactions, seeing a monthly CAD summary, and exporting a small report. No bank login, cloud sync, or paid service is required. The older DuckDB/Parquet and Python reporting design is a possible later phase, not a dependency of this starter.
 
-## Quickstart
+For the proposed family web app, see the [household privacy and development plan](docs/household-privacy.md). The current CLI has no separate logins or access controls. Keep personal ledgers separate.
 
-Install the **.NET 8 SDK**, then run these commands from the repository root in PowerShell or a shell. These samples are fabricated; do not use real bank data until you’ve confirmed your CSV mapping.
+## Household dashboard · Phase 1.5
+
+Install the [.NET 10 x64 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The repository selects stable SDK 10.0.405 or a newer patch in the 10.0.4xx band.
+
+Run `dotnet run --project src/Finance.Web` and open [the local dashboard](http://127.0.0.1:5186/). Try a contribution, preview an expense, or edit a monthly budget. This is a single-session demo with fictional data. Reloading resets all changes. No private ledger is connected.
+
+The [developer walkthrough and five-phase roadmap](docs/development-roadmap.md) traces a grocery expense from the form to the calculations and describes the checks for each future phase.
+
+The [Windows hosting guide](docs/windows-service.md) explains how to publish, test and optionally register a separate local service on port 5286. Both profiles remain restricted to this PC.
+
+## Personal CLI quickstart
+
+With the .NET 10 SDK installed, run these commands from the repository root. The demo uses fabricated statements and a separate database. Keep real imports in a different file, such as `data/finance.db`.
 
 ```text
 dotnet build FinanceManager.sln
-dotnet run --project src/Finance.Cli -- import data/finance.db chequing samples/synthetic/chequing.csv --dry-run
-dotnet run --project src/Finance.Cli -- import data/finance.db chequing samples/synthetic/chequing.csv
-dotnet run --project src/Finance.Cli -- import data/finance.db credit-card samples/synthetic/credit-card.csv
-dotnet run --project src/Finance.Cli -- report data/finance.db 2026-11
-dotnet run --project src/Finance.Cli -- export data/finance.db 2026-11 exports
+dotnet run --project src/Finance.Cli -- import data/demo.db chequing samples/synthetic/chequing.csv --dry-run
+dotnet run --project src/Finance.Cli -- import data/demo.db chequing samples/synthetic/chequing-october.csv
+dotnet run --project src/Finance.Cli -- import data/demo.db credit-card samples/synthetic/credit-card-october.csv
+dotnet run --project src/Finance.Cli -- import data/demo.db chequing samples/synthetic/chequing.csv
+dotnet run --project src/Finance.Cli -- import data/demo.db credit-card samples/synthetic/credit-card.csv
+dotnet run --project src/Finance.Cli -- review data/demo.db 2026-11 --goal 2700
+dotnet run --project src/Finance.Cli -- report data/demo.db 2026-11
+dotnet run --project src/Finance.Cli -- export data/demo.db 2026-11 exports/demo
 dotnet run --project tests/Finance.Checks
 ```
 
 Expected report: **CAD 3,980.00 income, 1,294.70 net spending, 2,685.30 surplus**. Two credit-card payment legs are excluded. The grocery refund reduces grocery spending to 64.20. Repeat the imports to see exact-file deduplication.
+
+## Monthly review with an assistant
+
+Ask “Review November against October. What changed, what should I check, and how close was I to my monthly surplus target?” The assistant can run the following command locally. Replace the demo path, month and example target with your own, or omit `--goal`.
+
+```text
+dotnet run --project src/Finance.Cli -- review data/demo.db 2026-11 --goal 2700 --json
+```
+
+In the demo, spending fell **CAD 45.30**. Dining fell 40.00 and net groceries fell 35.80, partly offset by 30.50 in software. The surplus was **14.70 below** the example goal. Check whether the software charge repeats before treating it as an ongoing cost. A single month cannot establish a trend.
+
+- The review reads the ledger without modifying it. Omit `--json` for plain text. JSON uses integer CAD cents. Changes equal current minus previous calendar month. A negative spending change means lower net spending. A negative goal difference means a shortfall. The goal applies only to this run.
+- Check account coverage, excluded transfers and uncategorized rows first. Missing months have null totals. Changes are omitted when either month is empty, contains only transfers, or has a different set of active accounts. A quiet account can trigger this check. The same accounts can still have gaps. Use complete statement periods.
+- Goal assessment is withheld when there is no income, a previously active account is absent, or current transfers are unmatched. Surplus is recorded income less net spending. It does not measure actual savings, debt reduction, account balances or available cash.
+- JSON includes category labels and financial totals. It omits descriptions, account aliases, transaction IDs and individual transactions. Use generic labels. The CLI sends nothing to an AI service. Information included in a chat becomes part of that conversation.
+- `report` and `export` now reject a month with no imported rows. Existing export files are left in place on failure.
 
 ## CSV contract and guardrails
 

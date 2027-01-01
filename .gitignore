@@ -6,6 +6,7 @@ obj/
 /data/
 /reports/
 /exports/
+/artifacts/
 *.db
 *.db-*
 *.sqlite

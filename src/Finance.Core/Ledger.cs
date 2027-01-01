@@ -124,19 +124,57 @@ public sealed class Ledger
         return new(added, statement.Rows.Count - added, false);
     }
 
-    public MonthlyReport Report(string month)
+    private static DateOnly ParseMonth(string month)
     {
         if (month.Length != 7 || !DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out var first))
             throw new ArgumentException("Use a report month in yyyy-MM format.");
-        using var db = Open();
-        using var query = Command(db, null, """
+        return first;
+    }
+
+    private SqliteConnection OpenForReading()
+    {
+        if (!File.Exists(database)) throw new ArgumentException("Database not found; import a CSV first.");
+        var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = database, Mode = SqliteOpenMode.ReadOnly
+        }.ToString());
+        db.Open();
+        return db;
+    }
+
+    public MonthlyReport Report(string month)
+    {
+        var first = ParseMonth(month);
+        using var db = OpenForReading();
+        return ReadMonth(db, null, first).Report
+            ?? throw new ArgumentException($"No transactions imported for {month}. Check statement coverage.");
+    }
+
+    public MonthlyReview Review(string month, long? surplusGoalCents = null)
+    {
+        var first = ParseMonth(month);
+        if (first == DateOnly.MinValue) throw new ArgumentException("Review requires a previous calendar month.");
+        using var db = OpenForReading();
+        using var tx = db.BeginTransaction(deferred: true);
+        var current = ReadMonth(db, tx, first);
+        var previous = ReadMonth(db, tx, first.AddMonths(-1));
+        return MonthlyReview.Create(current, previous, surplusGoalCents);
+    }
+
+    private static MonthActivity ReadMonth(SqliteConnection db, SqliteTransaction? tx, DateOnly first)
+    {
+        var month = first.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        // A transfer on day 31 can match three days later, with a rival another three days out.
+        using var query = Command(db, tx, """
             SELECT account, posted, cents, kind, category FROM ledger_entry
             WHERE substr(posted, 1, 7) = $m
-               OR (kind = 'Transfer' AND ABS(julianday(posted) - julianday($start)) <= 35)
+               OR (kind = 'Transfer' AND ABS(julianday(posted) - julianday($start)) <= 36)
             ORDER BY posted, id;
             """, ("$m", month), ("$start", first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
         using var reader = query.ExecuteReader();
+        var accounts = new HashSet<string>(StringComparer.Ordinal);
+        int rows = 0, uncategorized = 0;
         long income = 0;
         var categories = new SortedDictionary<string, long>(StringComparer.Ordinal);
         var transfers = new List<(string Account, DateOnly Date, long Cents)>();
@@ -145,16 +183,21 @@ public sealed class Ledger
             var posted = reader.GetString(1);
             var cents = reader.GetInt64(2);
             var kind = Enum.Parse<EntryKind>(reader.GetString(3));
+            if (posted.StartsWith(month, StringComparison.Ordinal))
+            {
+                rows++;
+                accounts.Add(reader.GetString(0));
+            }
             if (kind == EntryKind.Transfer)
             {
                 transfers.Add((reader.GetString(0), DateOnly.ParseExact(posted, "yyyy-MM-dd", CultureInfo.InvariantCulture), cents));
                 continue;
             }
-            if (!posted.StartsWith(month, StringComparison.Ordinal)) continue;
             if (kind == EntryKind.Income) income = checked(income + cents);
             else
             {
                 var category = reader.GetString(4);
+                if (category.Equals("Uncategorized", StringComparison.OrdinalIgnoreCase)) uncategorized++;
                 categories[category] = checked(categories.GetValueOrDefault(category) - cents);
             }
         }
@@ -172,7 +215,8 @@ public sealed class Ledger
             var candidates = Candidates(i);
             if (candidates.Length != 1 || Candidates(candidates[0]).Length != 1) unmatched++;
         }
-        return new(month, income, categories.Values.Sum(), categories, total, unmatched);
+        var report = rows == 0 ? null : new MonthlyReport(month, income, categories.Values.Sum(), categories, total, unmatched);
+        return new(month, report, accounts, rows, uncategorized);
     }
 
     public static string ExportSummary(MonthlyReport report, string outputDirectory)

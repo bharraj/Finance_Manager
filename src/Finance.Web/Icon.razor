@@ -1,0 +1,25 @@
+<svg aria-hidden="true" width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="@Path" />
+</svg>
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public int Size { get; set; } = 18;
+    private string Path => Name switch
+    {
+        "Housing" => "M3 10 12 3l9 7v10H3z M9 20v-7h6v7",
+        "Groceries" => "M2 4h3l3 12h11l3-9H6 M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+        "Utilities" => "M14 2 4 14h7l-1 8 10-12h-7z",
+        "Transport" => "M4 10 6 5h12l2 5m-16 0h16l2 3v5H2v-5z M5 18v2m14-2v2M6 14h2m8 0h2",
+        "Leisure" => "M12 2 15 9l7 .6-5.4 5 1.6 7.1L12 18l-6.2 3.7 1.6-7.1L2 9.6 9 9z",
+        "Contribution" => "M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5",
+        "back" => "m15 5-7 7 7 7",
+        "next" => "m9 5 7 7-7 7",
+        "plus" => "M12 4v16M4 12h16",
+        "reset" => "M4 10a8 8 0 1 1 1 7M4 4v6h6",
+        "close" => "M6 6l12 12M6 18 18 6",
+        "arrow" => "M4 12h16m-6-6 6 6-6 6",
+        "edit" => "m5 15 12-12 4 4-12 12-6 2zM14 6l4 4",
+        _ => ""
+    };
+}

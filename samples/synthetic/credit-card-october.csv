@@ -1,0 +1,4 @@
+date,description,amount,currency,type,category,transaction_id
+2026-10-08,Example Grocery,-100.00,CAD,expense,Groceries,oct-card-01
+2026-10-10,Example cafe,-40.00,CAD,expense,Dining,oct-card-02
+2026-10-21,Example payment received,350.00,CAD,transfer,,oct-card-03

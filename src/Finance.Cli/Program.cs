@@ -6,9 +6,10 @@ try
     if (args is [] or ["--help"] or ["-h"])
     {
         Console.WriteLine("""
-            Finance Monitor (local CAD starter)
+            Finance Manager (local CAD)
               import <db> <account-alias> <csv> [--dry-run]
               report <db> <yyyy-MM>
+              review <db> <yyyy-MM> [--goal <monthly-surplus-CAD>] [--json]
               export <db> <yyyy-MM> <output-directory>
             """);
         return 0;
@@ -25,8 +26,10 @@ try
             Console.WriteLine($"Added {result.Added}; already imported {result.Reused}." +
                 (result.DuplicateFile ? " File was already imported for this account." : ""));
             return 0;
+        case ["review", var reviewDb, var reviewMonth, .. var options]:
+            ReviewCommand.Run(new Ledger(reviewDb), reviewMonth, options);
+            return 0;
         case ["report", var reportDb, var month]:
-            if (!File.Exists(reportDb)) throw new ArgumentException("Database not found; import a CSV first.");
             var report = new Ledger(reportDb).Report(month);
             Console.WriteLine($"{report.Month} CAD | coverage unverified");
             Console.WriteLine($"Income: {Ledger.Money(report.Income)}");
@@ -37,7 +40,6 @@ try
                 Console.WriteLine($"  {category}: {Ledger.Money(cents)}");
             return 0;
         case ["export", var exportDb, var exportMonth, var output]:
-            if (!File.Exists(exportDb)) throw new ArgumentException("Database not found; import a CSV first.");
             var path = Ledger.ExportSummary(new Ledger(exportDb).Report(exportMonth), output);
             Console.WriteLine($"Exported {path}");
             return 0;
@@ -48,6 +50,6 @@ try
 }
 catch (Exception ex) when (ex is ArgumentException or FormatException or IOException or SqliteException or OverflowException)
 {
-    Console.Error.WriteLine($"Finance Monitor: {ex.Message}");
+    Console.Error.WriteLine($"Finance Manager: {ex.Message}");
     return 1;
 }

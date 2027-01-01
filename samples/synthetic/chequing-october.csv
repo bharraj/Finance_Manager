@@ -1,0 +1,4 @@
+date,description,amount,currency,type,category,transaction_id
+2026-10-03,Example payroll,3980.00,CAD,income,Payroll,oct-cheq-01
+2026-10-04,Example rent,-1200.00,CAD,expense,Housing,oct-cheq-02
+2026-10-20,Example credit card payment,-350.00,CAD,transfer,,oct-cheq-03

@@ -1,0 +1,157 @@
+<header>
+    <div class="wrap bar">
+        <div class="brand">
+            <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+                <rect width="36" height="36" rx="11" fill="#12594e"/>
+                <path d="M7 18 18 8l11 10v10h-6V18l-5-4.5-5 4.5v10H7Z" fill="#cce8b7"/>
+                <path d="M16 21h4v7h-4z" fill="white"/>
+            </svg>
+            Finance Manager
+        </div>
+        <nav aria-label="Household">
+            @foreach (var item in Enum.GetValues<Page>())
+            {
+                <button aria-current="@(page == item ? "page" : null)" @onclick="() => Navigate(item)">@item</button>
+            }
+        </nav>
+        <div class="aside"><span class="badge">Sample data</span>
+            <button class="icon" title="Reset all sample data" aria-label="Reset all sample data" @onclick="() => Show(Editor.Reset)"><Icon Name="reset"/></button>
+        </div>
+    </div>
+</header>
+<main class="wrap">
+    <div class="heading">
+        <h1>@(page == Page.Overview ? "Household overview" : page == Page.Activity ? "Shared activity" : "Monthly budgets")</h1>
+        <div class="tools">
+            <div class="switch">
+                <button aria-label="Previous month" class="icon" disabled="@(index == 0)" @onclick="() => ChangeMonth(-1)"><Icon Name="back" Size="15"/></button>
+                <strong>@Month.Start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</strong>
+                <button aria-label="Next month" class="icon" disabled="@(index == months.Length - 1)" @onclick="() => ChangeMonth(1)"><Icon Name="next" Size="15"/></button>
+            </div>
+            <button class="primary" @onclick="() => Show(Editor.Entry)"><Icon Name="plus"/>Add entry</button>
+        </div>
+    </div>
+    @if (notice is not null)
+    {
+        <div role="status" class="notice">@notice <button class="icon" aria-label="Dismiss" @onclick="() => notice = null"><Icon Name="close"/></button></div>
+    }
+    <div class="grid">
+        @if (page == Page.Overview)
+        {
+            <section class="hero">
+                <div>@(Month.Remaining < 0 ? "Shortfall in shared funds" : "Remaining from contributions")</div>
+                <div class="balance">@Money(Math.Abs(Month.Remaining)) <small>CAD</small></div>
+                <div class="totals">
+                    <div>Contributed<strong>@Money(Month.Contributions)</strong></div>
+                    <div>Spent<strong>@Money(Month.Expenses)</strong></div>
+                </div>
+            </section>
+            <section>
+                <div class="panelhead"><h2>Contributions</h2><span class="sub">2 members</span></div>
+                @foreach (var person in Enum.GetValues<Member>())
+                {
+                    <div class="person">
+                        <span class="avatar @person">@person.ToString()[0]</span>
+                        <b>@person</b><strong>@Money(Month.Contributed(person))</strong>
+                    </div>
+                }
+                <div class="split" aria-hidden="true"><div style="width:@Percent(Month.Contributed(Member.Alex), Month.Contributions)"></div></div>
+            </section>
+        }
+        @if (page != Page.Activity)
+        {
+            <section class="@(page == Page.Budgets ? "full" : "")">
+                <div class="panelhead">
+                    <h2>Spending by category</h2>
+                    @if (page == Page.Overview)
+                    {
+                        <button class="link" @onclick="() => Navigate(Page.Budgets)">Budgets <Icon Name="arrow" Size="15"/></button>
+                    }
+                </div>
+                <div class="sub">@Money(Month.Expenses) spent of @Money(Month.Budget) budgeted</div>
+                @foreach (var category in Enum.GetValues<Category>())
+                {
+                    var used = Month.Spent(category);
+                    var limit = Month.Limit(category);
+                    <div class="budget @category">
+                        <span class="tile"><Icon Name="@category.ToString()" Size="19"/></span>
+                        <div class="meter">
+                            <div class="row"><b>@category</b>
+                                <span class="amount">@Money(used) <span class="sub">/ @Money(limit, false)</span></span>
+                            </div>
+                            <div class="track"><div style="width:@Percent(used, limit)"></div></div>
+                            @if (used > limit) { <small class="over">@Money(used - limit) over budget</small> }
+                        </div>
+                        @if (page == Page.Budgets)
+                        {
+                            <button class="icon" aria-label="Edit @category budget" @onclick="() => Show(Editor.Budget, category)"><Icon Name="edit"/></button>
+                        }
+                    </div>
+                }
+            </section>
+        }
+        @if (page != Page.Budgets)
+        {
+            <section class="@(page == Page.Activity ? "full" : "")">
+                <div class="panelhead">
+                    <h2>@(page == Page.Overview ? "Recent activity" : "All entries")</h2>
+                    @if (page == Page.Overview)
+                    {
+                        <button class="link" @onclick="() => Navigate(Page.Activity)">View all <Icon Name="arrow" Size="15"/></button>
+                    }
+                    else
+                    {
+                        <select aria-label="Filter entries" @bind="filter">
+                            <option>All types</option><option>Contributions</option><option>Expenses</option>
+                        </select>
+                    }
+                </div>
+                @foreach (var entry in VisibleEntries)
+                {
+                    var label = entry.Category?.ToString() ?? "Contribution";
+                    <div class="activity @label">
+                        <span class="tile"><Icon Name="@label"/></span>
+                        <div><b>@label</b><div class="sub">@entry.Member · @entry.Date.ToString("MMM d", CultureInfo.InvariantCulture)</div></div>
+                        <strong>@(entry.IsContribution ? "+" : "−")@Money(entry.Cents)</strong>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+    <footer>Local demo · Fictional shared entries only. Changes reset when you reload.</footer>
+</main>
+@if (editor is { } mode)
+{
+    <EditorDialog Mode="mode" Month="Month" BudgetCategory="selected" OnClose="Close" />
+}
+
+@code {
+    private enum Page { Overview, Activity, Budgets }
+    private Page page;
+    private HouseholdMonth[] months = DemoData.Create();
+    private int index = 2;
+    private HouseholdMonth Month => months[index];
+    private string filter = "All types";
+    private string? notice;
+    private Editor? editor;
+    private Category selected;
+    private IEnumerable<Entry> VisibleEntries => page == Page.Overview ? Month.Entries.Take(5) :
+        Month.Entries.Where(e => filter == "All types" || e.IsContribution == (filter == "Contributions"));
+    private static string Money(long cents, bool full = true) =>
+        (cents / 100m).ToString(full || cents % 100 != 0 ? "C2" : "C0", CultureInfo.GetCultureInfo("en-CA"));
+    private static string Percent(long part, long total) =>
+        (total == 0 ? (part > 0 ? 100m : 0m) : Math.Min(100m, part * 100m / total)).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    private void Navigate(Page next) { page = next; filter = "All types"; notice = null; }
+    private void ChangeMonth(int step) { index = Math.Clamp(index + step, 0, months.Length - 1); notice = null; }
+    private void Show(Editor mode, Category category = default) { selected = category; editor = mode; }
+    private void Close(bool saved)
+    {
+        if (saved)
+        {
+            if (editor == Editor.Reset) { months = DemoData.Create(); index = months.Length - 1; Navigate(Page.Overview); }
+            filter = "All types";
+            notice = editor switch { Editor.Reset => "Sample data restored.", Editor.Budget => "Monthly budget updated.", _ => "Entry added to shared activity." };
+        }
+        editor = null;
+    }
+}

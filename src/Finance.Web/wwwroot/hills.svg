@@ -1,0 +1,20 @@
+<svg viewBox="0 0 560 270" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#77bca4"/><stop offset="1" stop-color="#28766a"/></linearGradient>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".7" stop-color="white"/></linearGradient>
+    <mask id="cut"><path fill="url(#fade)" d="M0 0h560v270H0z"/></mask>
+  </defs>
+  <g mask="url(#cut)">
+    <circle cx="442" cy="87" r="39" fill="#f0d89b"/>
+    <path d="M178 158Q245 93 290 107T381 99T486 118L560 88V270H0Z" fill="#45917e"/>
+    <path d="M10 258Q132 137 244 155T401 134T560 80V270H0Z" fill="url(#ridge)"/>
+    <path d="M70 256Q240 111 373 159T560 150V270H0Z" fill="#2f816e"/>
+    <path d="M0 270Q204 245 322 197Q439 151 560 199V270Z" fill="#23695d"/>
+    <path d="M0 270Q170 188 289 224T560 166V270Z" fill="#125249"/>
+    <g stroke="#b3dbbf" opacity=".55">
+      <path d="M173 197Q278 128 385 169T588 136M172 204Q281 135 387 177T588 146M171 211Q282 143 389 185T588 156"/>
+      <path d="M288 250Q462 260 580 160M285 258Q457 269 590 163M284 266Q455 280 598 167"/>
+    </g>
+    <path d="M336 58q6-3 13 3 3-7 11-7m8-15q5-2 10 3 2-6 8-7" stroke="#a6ceb7" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>
