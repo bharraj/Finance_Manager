@@ -1,5 +1,16 @@
 # Finance Manager development roadmap
 
+## Development checkpoint
+
+- **Phase 3.1** · `codex/phase-3-1-household-storage` at `1eb8d11` passed 41 checks. Phase 2.5 is on main. Saved entries require an explicit amount.
+- **Activation pending** · Starting Finance.Web with default settings migrates the existing development database. Keep using isolated tests until the user approves activation.
+- **Next** · Preserve the saved ledger and selected month when returning from Settings or Members. Check `App.razor`, `Dashboard.razor`, `Settings.razor` and redirects in `Accounts.cs`. Add a regression in `HouseholdTour.cs`.
+- **After that** · Distinguish unset budgets from zero, then support transaction corrections. Review before activating and merging.
+- **Tests** · Run `dotnet build FinanceManager.sln`, then `dotnet run --project tests/<project>` for Finance.Checks, Finance.WebChecks and Finance.BrowserChecks. Browser checks use temporary data and require Chrome.
+- **Privacy** · Use fictional shared data. Personal ledgers stay off the household server.
+
+## Household goal
+
 The first question for the household dashboard is "How much of what we put in this month is left?" Answering it requires only shared contributions and spending. Neither person's salary, bank statement or private account balance belongs in that calculation.
 
 ## Phase 1 · Try the shared workflow locally

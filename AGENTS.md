@@ -1,3 +1,7 @@
+# Development
+
+When resuming development, check `git status -sb` and `git log -1 --oneline`, then read the first 15 lines of `docs/development-roadmap.md`. Treat the checkpoint as a snapshot and refresh it at phase handoffs. Automate tests and explain changes as you go.
+
 # Personal finance reviews
 
 Use this workflow when the user asks for a personal finance check-in in this workspace.
