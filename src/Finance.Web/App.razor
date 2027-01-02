@@ -1,4 +1,11 @@
 @page "/"
+@page "/create"
+@page "/join"
+@page "/recover"
+@page "/settings"
+@page "/members"
+@inject UserManager<Person> Users
+@inject AccessDb Db
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,8 +16,38 @@
     <link rel="stylesheet" href="@Assets["household.css"]" />
 </head>
 <body>
-    <Dashboard @rendermode="InteractiveServer" />
+    @if (denied)
+    {
+        <main class="wrap access"><h1>Access unavailable</h1><a href="/">Return to your household</a></main>
+    }
+    else if (person is not null && Context.Request.Path == "/settings")
+    {
+        <Settings User="person" />
+    }
+    else if (person?.Home is null)
+    {
+        <AccountPage Person="person" />
+    }
+    else
+    {
+        <Dashboard User="person" />
+    }
     <script src="@Assets["dialog.js"]"></script>
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext Context { get; set; } = default!;
+    private Person? person;
+    private bool denied;
+    protected override async Task OnInitializedAsync()
+    {
+        var id = Users.GetUserId(Context.User);
+        if (id is not null) person = await Db.Users.Include(x => x.Home).SingleOrDefaultAsync(x => x.Id == id);
+        var request = Context.Request;
+        denied = (request.Path == "/members" && person?.Home is null) ||
+            (request.Query.TryGetValue("household", out var target) &&
+                (!Guid.TryParse(target, out var requested) || requested != person?.HomeId));
+        if (denied) Context.Response.StatusCode = StatusCodes.Status403Forbidden;
+    }
+}

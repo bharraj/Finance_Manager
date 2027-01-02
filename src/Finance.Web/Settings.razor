@@ -1,0 +1,56 @@
+<header>
+    <div class="wrap bar">
+        <a class="brand" href="/">Finance Manager</a>
+        <div class="aside"><SignOut /></div>
+    </div>
+</header>
+<main class="wrap settings">
+    <div class="identity">Signed in as <b>@User.UserName</b> · <a href="/">Back to @(User.Home is null ? "account" : "household")</a></div>
+    <div class="heading"><h1>Account settings</h1></div>
+    @if (error is not null) { <p role="alert" class="notice warning">@error</p> }
+    @if (Context.Request.Query["saved"] == "password")
+    {
+        <p class="notice" role="status">Password updated. Other sessions have been signed out. Set up a new recovery code.</p>
+    }
+    <div class="grid">
+        <section>
+            <h2>Change password</h2>
+            <p class="sub">Changing your password signs out other sessions and invalidates your old recovery code.</p>
+            <form action="/account/password" method="post">
+                <AntiforgeryToken />
+                <label>Current password<input type="password" name="current" autocomplete="current-password" maxlength="128" required /></label>
+                <NewPassword />
+                <button class="primary">Change password</button>
+            </form>
+        </section>
+        <section>
+            <div class="panelhead">
+                <h2>Account recovery</h2>
+                <span class="badge">@(User.RecoveryHash is null ? "Not set up" : "Active")</span>
+            </div>
+            <p class="sub">Use your username and this single-use code if you forget your password. Only you can generate your code. No email is sent.</p>
+            @if (Context.Request.Query.ContainsKey("issued"))
+            {
+                <CodeCard User="User" Kind="recovery" />
+            }
+            <form action="/account/recovery-code" method="post" data-confirm="Generate a new recovery code? Any previous code will stop working.">
+                <AntiforgeryToken />
+                <label>Current password<input type="password" name="current" autocomplete="current-password" maxlength="128" required /></label>
+                <button class="primary">@(User.RecoveryHash is null ? "Create recovery code" : "Replace recovery code")</button>
+            </form>
+        </section>
+    </div>
+    <footer>Recovery is for your household sign-in only. Keep private records on your own device.</footer>
+</main>
+@code {
+    [Parameter, EditorRequired] public Person User { get; set; } = default!;
+    [CascadingParameter] private HttpContext Context { get; set; } = default!;
+    private string? error => Context.Request.Query["error"].ToString() switch
+    {
+        "current" => "Check your current password or wait 10 minutes after five failed attempts.",
+        "confirm" => "Check the password length and make sure both new password fields match.",
+        "policy" => "Choose a stronger password that meets the requirements below.",
+        "same" => "Choose a password different from your current password.",
+        _ => null
+    };
+}
