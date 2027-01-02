@@ -2,7 +2,7 @@
 
 A local-first C# and SQLite starter for importing chequing and credit-card transactions, seeing a monthly CAD summary, and exporting a small report. No bank login, cloud sync, or paid service is required. The older DuckDB/Parquet and Python reporting design is a possible later phase, not a dependency of this starter.
 
-## Household dashboard · Phase 2.5
+## Household dashboard · Phase 3.1
 
 Use [separate household sign-ins](docs/household-access.md) for shared budgeting. The personal CLI still has no user isolation. Keep each person's private ledger on their own device and out of the web app. See the [privacy plan](docs/household-privacy.md).
 
@@ -10,7 +10,9 @@ Install the [.NET 10 x64 SDK](https://dotnet.microsoft.com/en-us/download/dotnet
 
 On Windows, check the local development certificate with `dotnet dev-certs https --check --trust`. If needed, use `dotnet dev-certs https --trust` and review the Windows prompt for the localhost development certificate.
 
-Run `dotnet run --project src/Finance.Web` and open [the sign-in page](https://localhost:7186/) in Chrome on this PC. Choose **Create household**, then use **Members** to invite a second test user. Optional co-ownership, access history and one-time recovery codes are available. Set up your personal recovery code in **Settings**. Accounts and permissions persist. Sample entries and budgets are shared within each household and reset when the process restarts. **Use fictional financial data only.**
+Run `dotnet run --project src/Finance.Web` and open [the sign-in page](https://localhost:7186/) in Chrome on this PC. Choose **Create household**, then use **Members** to invite a second test user. Optional co-ownership, access history and one-time recovery codes are available. Set up your personal recovery code in **Settings**. Accounts and permissions persist.
+
+**Sample activity** is the default. Its entries and budgets reset on restart. The [saved ledger](https://localhost:7186/ledger) starts empty and stores shared expenses, contributions and monthly budgets in SQLite. An owner resetting the samples cannot clear the saved ledger. **Use fictional amounts while correction and backup tools are in development.** Read the [storage walkthrough](docs/household-access.md#phase-31--saved-ledger) before upgrading.
 
 The [developer walkthrough](docs/development-roadmap.md) traces a grocery expense and covers the next phases. The [Windows hosting guide](docs/windows-service.md) covers the optional HTTPS service on port 5286. By default, only this PC can connect.
 

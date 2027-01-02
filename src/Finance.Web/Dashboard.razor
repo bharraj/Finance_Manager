@@ -11,23 +11,36 @@
         <nav aria-label="Household">
             @foreach (var item in Enum.GetValues<Page>())
             {
-                <a aria-current="@(page == item ? "page" : null)" href="@(item == Page.Members ? "/members" : Url(item, index))">@item</a>
+                <a aria-current="@(page == item ? "page" : null)" href="@(Url(item))">@item</a>
             }
         </nav>
         <div class="aside"><a class="link" href="/settings">Settings</a><span class="badge">@User.Access</span><SignOut /></div>
     </div>
 </header>
 <main class="wrap">
-    <div class="identity">@User.Home!.Name · Signed in as <b>@User.UserName</b> · Sample activity</div>
+    <div class="workspace">
+        <div class="identity">@User.Home!.Name · Signed in as <b>@User.UserName</b></div>
+        <div class="mode" role="group" aria-label="Activity source">
+            <a href="/" aria-current="@(!persistent ? "page" : null)">Sample activity</a>
+            <a href="/ledger" aria-current="@(persistent ? "page" : null)">Saved ledger</a>
+        </div>
+    </div>
+    @if (persistent)
+    {
+        <div class="ledger-info">
+            <b>Saved on this PC</b> · All members of @User.Home.Name can see these records.
+            Use test amounts while backup and correction tools are in development.
+        </div>
+    }
     <div class="heading">
         <h1>@(page == Page.Overview ? "Household overview" : page == Page.Activity ? "Shared activity" : page == Page.Members ? "Household members" : "Monthly budgets")</h1>
         @if (page != Page.Members)
         {
         <div class="tools">
             <div class="switch">
-                <a aria-label="Previous month" class="icon" href="@(index == 0 ? null : Url(page, index - 1))"><Icon Name="back" Size="15"/></a>
+                <a aria-label="Previous month" class="icon" href="@(Adjacent(-1))"><Icon Name="back" Size="15"/></a>
                 <strong>@Month.Start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</strong>
-                <a aria-label="Next month" class="icon" href="@(index == months.Length - 1 ? null : Url(page, index + 1))"><Icon Name="next" Size="15"/></a>
+                <a aria-label="Next month" class="icon" href="@(Adjacent(1))"><Icon Name="next" Size="15"/></a>
             </div>
             @if (User.CanEdit)
             {
@@ -56,6 +69,10 @@
             </section>
             <section>
                 <div class="panelhead"><h2>Contributions</h2><span class="sub">This month</span></div>
+                @if (persistent && Month.Contributions == 0)
+                {
+                    <p class="sub">No contributions recorded for this month.</p>
+                }
                 @foreach (var person in contributors)
                 {
                     <div class="person">
@@ -72,7 +89,7 @@
                     <h2>Spending by category</h2>
                     @if (page == Page.Overview)
                     {
-                        <a class="link" href="@Url(Page.Budgets, index)">Budgets <Icon Name="arrow" Size="15"/></a>
+                        <a class="link" href="@Url(Page.Budgets)">Budgets <Icon Name="arrow" Size="15"/></a>
                     }
                 </div>
                 <div class="sub">@Money(Month.Expenses) spent of @Money(Month.Budget) budgeted</div>
@@ -104,7 +121,7 @@
                     <h2>@(page == Page.Overview ? "Recent activity" : "All entries")</h2>
                     @if (page == Page.Overview)
                     {
-                        <a class="link" href="@Url(Page.Activity, index)">View all <Icon Name="arrow" Size="15"/></a>
+                        <a class="link" href="@Url(Page.Activity)">View all <Icon Name="arrow" Size="15"/></a>
                     }
                     else
                     {
@@ -113,6 +130,10 @@
                         </select>
                     }
                 </div>
+                @if (persistent && !Month.Entries.Any())
+                {
+                    <p class="sub">No entries yet. Sample activity stays separate.</p>
+                }
                 @foreach (var entry in VisibleEntries)
                 {
                     var label = entry.Category?.ToString() ?? "Contribution";
@@ -134,8 +155,10 @@
             <p>Contributions are money put into a common pool. The balance shows what remains in that pool. You can start without deciding how to split costs. The name on an entry shows who recorded it.</p>
         </details>
     }
-    <footer>Fictional activity only · Entries are shared until the app restarts.
-        @if (User.Access == Access.Owner)
+    <footer>
+        @(persistent ? "Shared household ledger · Entries and budgets persist across restarts." :
+            "Fictional activity only · Entries are shared until the app restarts.")
+        @if (!persistent && User.Access == Access.Owner)
         {
             <form method="post" action="/h/@User.HomeId/reset" data-confirm="Reset sample entries and budgets for every member?">
                 <AntiforgeryToken />
@@ -146,12 +169,12 @@
 </main>
 @if (User.CanEdit && page != Page.Members)
 {
-    <EditorDialog Month="Month" Index="index" User="User" />
+    <EditorDialog Month="Month" Index="index" Persistent="persistent" User="User" />
     @if (page == Page.Budgets)
     {
         @foreach (var category in Enum.GetValues<Category>())
         {
-            <EditorDialog Month="Month" Index="index" User="User" BudgetCategory="category" />
+            <EditorDialog Month="Month" Index="index" Persistent="persistent" User="User" BudgetCategory="category" Version="versions.GetValueOrDefault(category)" />
         }
     }
 }
@@ -162,22 +185,45 @@
     [Inject] private SampleHouseholds Samples { get; set; } = default!;
     private enum Page { Overview, Activity, Budgets, Members }
     private Page page;
-    private HouseholdMonth[] months = [];
+    [Inject] private AccessDb Db { get; set; } = default!;
+    private bool persistent;
     private int index;
-    private HouseholdMonth Month => months[index];
+    private HouseholdMonth Month = new(DateOnly.FromDateTime(DateTime.Today));
+    private Dictionary<Category, long> versions = [];
     private string? notice;
     private IEnumerable<Member> contributors => Month.Entries.Where(e => e.IsContribution).Select(e => e.Member).Distinct();
     private IEnumerable<Entry> VisibleEntries => page == Page.Overview ? Month.Entries.Take(5) : Month.Entries;
-    private static string Url(Page target, int month) => $"/?view={target}&month={month}";
-    protected override void OnInitialized()
+    private string Url(Page target) => persistent ? $"/ledger?view={target}&month={SharedLedger.Period(Month.Start)}" :
+        target == Page.Members ? "/members" : $"/?view={target}&month={index}";
+
+    private string? Adjacent(int delta)
+    {
+        if (!persistent) return index + delta is < 0 or > 2 ? null : $"/?view={page}&month={index + delta}";
+        if ((Month.Start == DateOnly.MinValue && delta < 0) ||
+            (Month.Start == new DateOnly(9998, 12, 1) && delta > 0)) return null;
+        return $"/ledger?view={page}&month={SharedLedger.Period(Month.Start.AddMonths(delta))}";
+    }
+
+    protected override async Task OnInitializedAsync()
     {
         var query = Context.Request.Query;
+        persistent = Context.Request.Path.Value?.TrimEnd('/').Equals("/ledger", StringComparison.OrdinalIgnoreCase) == true;
         page = Context.Request.Path == "/members" ? Page.Members : query["view"].ToString() switch
         {
-            "Activity" => Page.Activity, "Budgets" => Page.Budgets, _ => Page.Overview
+            "Activity" => Page.Activity, "Budgets" => Page.Budgets, "Members" when persistent => Page.Members,
+            _ => Page.Overview
         };
-        months = Samples.Read(User.HomeId!.Value);
-        index = int.TryParse(query["month"], out var i) && i >= 0 && i < months.Length ? i : months.Length - 1;
+        if (persistent)
+        {
+            var start = SharedLedger.TryMonth(query["month"].ToString(), out var selected) ? selected : Month.Start;
+            (Month, versions) = await SharedLedger.ReadAsync(Db, User.HomeId!.Value, start);
+        }
+        else
+        {
+            var months = Samples.Read(User.HomeId!.Value);
+            index = int.TryParse(query["month"], out var i) && i >= 0 && i < months.Length ? i : months.Length - 1;
+            Month = months[index];
+        }
         notice = query["error"] == "password" ? "Check your current password or wait 10 minutes after five failed attempts." : query["saved"].ToString() switch
         {
             "budget" => "Monthly budget updated.", "entry" => "Entry added to shared activity.",

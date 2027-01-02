@@ -61,7 +61,13 @@ Owners can promote another member to equal ownership. Everyone can manage their 
 
 Start without an assumed split. Agree on which costs are shared and review a month of actual spending together before choosing a funding method. Record who paid separately from who entered a purchase. A shared budget should work without sharing personal income.
 
-Add durable household storage, changes and corrections, shared goals, and backup and restore. Model reimbursements separately from purchases. Provide a preview of what is shared and with whom. The person administering the shared server can inspect data that reaches it. Only explicitly shared data belongs there.
+### Phase 3.1 · Separate saved and sample activity
+
+The [saved ledger](household-access.md#phase-31--saved-ledger) starts empty, keeps shared entries and budget revisions across restarts, rejects stale budget edits and prevents duplicate retries. The personal CLI remains independent.
+
+### Remaining Phase 3 work
+
+Add account and category management, changes and corrections, shared goals, and backup and restore. Model reimbursements separately from purchases. Provide a preview of what is shared and with whom. The person administering the shared server can inspect data that reaches it. Only explicitly shared data belongs there.
 
 **Verify** by restarting, restoring an isolated backup, retrying a submission, and recording concurrent changes from both devices. Confirm a joint bill and a reimbursement count as one expense. Inspect logs and backups for unexpected information.
 

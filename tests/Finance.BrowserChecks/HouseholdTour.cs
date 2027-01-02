@@ -153,6 +153,7 @@ internal sealed class HouseholdTour(IPage owner, IPage member, string url, strin
     public async Task SharedActivityAsync()
     {
         await Nav(member, "Overview");
+        await Expect(member.Locator("#entry input[name=amount]")).ToHaveValueAsync("25");
         static async Task Preview(IPage page, string amount)
         {
             await Click(page, "Add entry");
@@ -211,6 +212,74 @@ internal sealed class HouseholdTour(IPage owner, IPage member, string url, strin
         Console.WriteLine("PASS: removal, revoked session, rejoin as Viewer, retained activity and one membership");
     }
 
+    private string ledgerUrl = "";
+    private string submission = "";
+    private string entryDate = "";
+
+    public async Task SaveLedgerAsync()
+    {
+        await owner.GetByRole(AriaRole.Link, new() { Name = "Saved ledger" }).ClickAsync();
+        await Expect(owner.GetByText("No entries yet.", new() { Exact = false })).ToBeVisibleAsync();
+        await Expect(Button(owner, "Reset sample activity")).ToHaveCountAsync(0);
+        await Click(owner, "Add entry");
+        var form = owner.Locator("#entry");
+        var amount = form.Locator("input[name=amount]");
+        await Expect(amount).ToHaveValueAsync("");
+        await Click(owner, "Preview entry");
+        await Expect(form.Locator(".preview")).ToBeHiddenAsync();
+        await Expect(amount).ToBeFocusedAsync();
+        await form.Locator("select[name=kind]").SelectOptionAsync("Contribution");
+        await amount.FillAsync("300.50");
+        await Click(owner, "Preview entry");
+        await Expect(form.Locator(".preview")).ToContainTextAsync("saved ledger entry");
+        await Click(owner, "Confirm entry");
+        await Expect(owner.Locator(".balance")).ToContainTextAsync("$300.50");
+        await Click(owner, "Add entry");
+        await Expect(amount).ToHaveValueAsync("");
+        submission = await form.Locator("input[name=submission]").InputValueAsync();
+        entryDate = await form.Locator("input[name=date]").InputValueAsync();
+        ledgerUrl = url + "/ledger?month=" + entryDate[..7];
+        await form.Locator("input[name=amount]").FillAsync("75.25");
+        await Click(owner, "Preview entry");
+        await Click(owner, "Confirm entry");
+        await Expect(owner.Locator(".balance")).ToContainTextAsync("$225.25");
+        await Nav(owner, "Budgets");
+        await Click(owner, "Edit Groceries budget");
+        await owner.Locator("#limit-Groceries input[name=amount]").FillAsync("250");
+        await Click(owner, "Save budget");
+        await member.GotoAsync(ledgerUrl);
+        await Expect(member.Locator(".balance")).ToContainTextAsync("$225.25");
+        await Expect(member.Locator(".budget.Groceries")).ToContainTextAsync("$250");
+        await Expect(Button(member, "Add entry")).ToHaveCountAsync(0);
+        await member.GetByRole(AriaRole.Link, new() { Name = "Previous month" }).ClickAsync();
+        await Expect(member.Locator(".balance")).ToContainTextAsync("$0.00");
+        await owner.GetByRole(AriaRole.Link, new() { Name = "Sample activity" }).ClickAsync();
+        await Expect(owner.Locator(".balance")).ToContainTextAsync("1,530.40");
+        Console.WriteLine("PASS: saved ledger starts empty, shares entries and budgets, and leaves the sample untouched");
+    }
+
+    private async Task VerifyLedgerAsync()
+    {
+        await owner.GotoAsync(ledgerUrl);
+        await Expect(owner.Locator(".balance")).ToContainTextAsync("$225.25");
+        await Expect(owner.Locator(".budget.Groceries")).ToContainTextAsync("$250");
+        await Click(owner, "Add entry");
+        var form = owner.Locator("#entry");
+        // Simulate retrying the prior purchase after the server restarted.
+        await form.Locator("input[name=submission]").EvaluateAsync("(el, value) => el.value = value", submission);
+        await form.Locator("input[name=date]").FillAsync(entryDate);
+        await form.Locator("input[name=amount]").FillAsync("75.25");
+        await Click(owner, "Preview entry");
+        await Click(owner, "Confirm entry");
+        await Expect(owner.GetByRole(AriaRole.Status)).ToContainTextAsync("already processed");
+        await Expect(owner.Locator(".balance")).ToContainTextAsync("$225.25");
+        await Nav(owner, "Activity");
+        await Expect(owner.Locator(".activity")).ToHaveCountAsync(2);
+        await Nav(owner, "Members");
+        await Nav(member, "Members");
+        Console.WriteLine("PASS: saved purchases, budgets and duplicate protection survive restart");
+    }
+
     public async Task AfterRestartAsync()
     {
         // Sign back in to verify stored roles even if the browser still has an active session.
@@ -230,6 +299,8 @@ internal sealed class HouseholdTour(IPage owner, IPage member, string url, strin
         await Nav(member, "Members");
         await Expect(History(member)).ToHaveCountAsync(0);
         Console.WriteLine("PASS: accounts, Viewer role and access history survive server restart while sample finances reset");
+
+        await VerifyLedgerAsync();
 
         // Repeat with Editor to check that rejoining uses the new invitation's role, not the prior role.
         await Click(owner, "Remove");

@@ -129,6 +129,7 @@ try
     await tour.OwnershipAsync();
     await tour.SharedActivityAsync();
     await tour.RejoinAsync();
+    await tour.SaveLedgerAsync();
     await StartAsync();
     await tour.AfterRestartAsync();
 }

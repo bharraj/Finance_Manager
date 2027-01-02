@@ -1,4 +1,4 @@
-# Phase 2.5 · Try household access on one PC
+# Household access and storage on one PC
 
 The household is a shared space. Every member can see the same household activity, budgets and member list. Roles determine who can change them. Personal dashboards and private file imports are outside this preview. Use made-up entries and test passwords.
 
@@ -31,9 +31,18 @@ Each account belongs to at most one household. A removed user can sign in with t
 
 Use a sample month to decide which costs you both consider shared. Start with a few categories, record each shared purchase once and compare spending with a joint budget. Contributions describe money put into the shared pool. They do not set a percentage or determine who owes whom. The current username identifies who entered the item. Separating the payer, funding account and reimbursements is planned for Phase 3. Keep personal statements and income outside this app.
 
+## Phase 3.1 · Saved ledger
+
+Start at **Sample activity** to explore the fictional household. Choose **Saved ledger** to open a separate, initially empty shared ledger for the current month on the Windows host. The arrows move between months. Activity and Budgets stay in the selected ledger. Check the selected mode whenever you return to the dashboard. Signing in opens the sample view.
+
+1. Use test amounts. As an editor or owner, add a $300.50 contribution and a $75.25 grocery expense. The remaining amount should be $225.25. This describes a shared pool, not a bank balance or a debt between members.
+2. Set a grocery budget of $250. Another member can refresh the same month to see the activity and limit. A viewer cannot submit changes. A second editor who tries to overwrite the limit from an older form must reopen the current budget.
+3. Restart the app or reset the samples. The saved balance and grocery limit should stay the same. No sample entries are ever copied to the saved ledger.
+4. Each entry records the account that submitted it. Removing a member preserves historical attribution. Anyone who joins later can see the full shared ledger. Do not put private records here. Editing or deleting saved purchases, routine backups and restoring records from the UI are outside Phase 3.1.
+
 ## What survives a restart
 
-- The development database at `%LOCALAPPDATA%\FinanceManager\Development\access.db` stores usernames, password hashes, household membership, permissions, access events and hashes of invitation and recovery codes. Protect the directory including the adjacent `keys` folder. The published preview and the installed service each use [separate locations](windows-service.md).
+- The development database at `%LOCALAPPDATA%\FinanceManager\Development\access.db` stores usernames, password hashes, household membership, permissions, access events, invitation and recovery code hashes, and the shared ledger. The ledger table contains the financial amounts in readable form. Protect the directory including the adjacent `keys` folder. The published preview and the installed service each use [separate locations](windows-service.md).
 - The server holds the three fictional months in memory for each household. Reloading reads the latest changes. Restarting the app resets all sample households. An owner's reset affects only their own household. Neither operation deletes accounts.
 - The person administering Windows can inspect the server's data and change the code. Nothing private should be entered here. Each person should keep personal data in a tool they control. See [the privacy plan](household-privacy.md).
 
@@ -43,11 +52,11 @@ Use a sample month to decide which costs you both consider shared. Start with a 
 2. [Accounts.cs](../src/Finance.Web/Accounts.cs) saves a new membership and consumes its invitation in one transaction. Removing someone invalidates existing sign-ins. Five failed sign-in attempts trigger a ten-minute lockout.
 3. [App.razor](../src/Finance.Web/App.razor) loads the signed-in member. [Members.razor](../src/Finance.Web/Members.razor) shows the actions available to that role. Source code access grants no special role in the web interface.
 4. [HouseholdActions.cs](../src/Finance.Web/HouseholdActions.cs) checks the current membership and role again on submission. Usernames on new entries come from the account. A stale page cannot grant an old permission.
-5. [SampleHouseholds.cs](../src/Finance.Web/SampleHouseholds.cs) keeps changes separate by household and remembers used form IDs per member for the lifetime of the preview. Persistent entries and their submission IDs should share a database transaction in Phase 3. [HouseholdMonth.cs](../src/Finance.Household/HouseholdMonth.cs) calculates totals in cents. See the [worked example](development-roadmap.md).
+5. [SampleHouseholds.cs](../src/Finance.Web/SampleHouseholds.cs) keeps changes separate by household and remembers used form IDs per member for the lifetime of the preview. For saved activity, [SharedLedger.cs](../src/Finance.Web/SharedLedger.cs) writes the entry and submission ID in the same transaction as the role check. A unique database index covers household, author and submission ID. Each budget change creates a revision. The latest revision per month and category determines the limit. [HouseholdMonth.cs](../src/Finance.Household/HouseholdMonth.cs) calculates totals in cents. See the [worked example](development-roadmap.md).
 
 ### Database upgrades
 
-Stop the old process before launching the new version. For an unversioned Phase 2 database, startup checks the schema against the first migration. A mismatch stops startup. A match creates a SQLite backup named `access.db.phase2-<id>.db` alongside the original. Protect that copy like the original. It contains the old account data and may include readable invitation codes. The upgrade hashes outstanding invitation codes, records the baseline and applies the next migration. Future migrations need their own backup plan. Never start the old version against the upgraded database.
+Stop the old process before launching the new version. For an unversioned Phase 2 database, startup checks the schema against the first migration. A mismatch stops startup. A match creates a SQLite backup named `access.db.phase2-<id>.db` alongside the original. Protect that copy like the original. It contains the old account data and may include readable invitation codes. The upgrade hashes outstanding invitation codes, records the baseline and applies the next migration. When an existing versioned database needs an upgrade, startup saves a sibling copy named `access.db.before-upgrade-<id>.db`. This snapshot is for migration recovery only. It does not protect records added afterward or replace an independent backup. Never start the old version against the upgraded database.
 
 To work on migrations, run `dotnet tool restore` from the repository root. The design-time factory uses in-memory SQLite. Run `dotnet ef migrations has-pending-model-changes --project src/Finance.Web` after model changes. The app upgrades its configured database on startup. Review generated migrations before launching against any existing data.
 
@@ -61,4 +70,4 @@ The check launches a separate HTTPS server with a temporary SQLite database and 
 
 The [browser scenarios](../tests/Finance.BrowserChecks/HouseholdTour.cs) cover password recovery and changes, revocation of earlier sessions and recovery codes, invitation cancellation and reuse, co-owner promotion and demotion, and owner-only access history. The editor records a fictional $100 expense and sets an $800 budget. After a downgrade, the open $500 expense form must return a readable HTTP 403 and leave the totals unchanged.
 
-The test removes and readmits the member as a Viewer, then restarts only its own server. It checks that accounts, permissions and history survive while sample activity resets. A final Editor invitation checks that the new role comes from the latest invitation.
+The test removes and readmits the member as a Viewer, then restarts only its own server. It checks that accounts, permissions, history, saved entries and budgets survive while sample activity resets. It also retries a saved purchase with the same form ID after restart and checks that the balance is unchanged. A final Editor invitation checks that the new role comes from the latest invitation.

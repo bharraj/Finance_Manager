@@ -80,6 +80,59 @@ namespace Finance.Web.Migrations
                     b.ToTable("Invitations");
                 });
 
+            modelBuilder.Entity("Finance.Web.LedgerRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AuthorId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Cents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("HomeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("HomeId", "Date");
+
+                    b.HasIndex("HomeId", "AuthorId", "SubmissionId")
+                        .IsUnique();
+
+                    b.ToTable("Ledger", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Ledger_Amount", "Cents BETWEEN 0 AND 99999999 AND (Kind = 'Budget' OR Cents > 0)");
+
+                            t.HasCheckConstraint("CK_Ledger_Kind", "(Kind = 'Contribution' AND Category IS NULL) OR (Kind IN ('Expense', 'Budget') AND Category IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Finance.Web.Person", b =>
                 {
                     b.Property<string>("Id")
@@ -298,6 +351,21 @@ namespace Finance.Web.Migrations
                         .WithMany()
                         .HasForeignKey("HomeId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Finance.Web.LedgerRecord", b =>
+                {
+                    b.HasOne("Finance.Web.Person", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Finance.Web.Home", null)
+                        .WithMany()
+                        .HasForeignKey("HomeId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

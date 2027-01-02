@@ -124,7 +124,59 @@ try
     Check(!(await outsider.GetStringAsync("/")).Contains("1,580.40"), "Sample changes leaked");
     await Post(outsider, prefix + "entry", Expense(), 403);
     await Post(outsider, "/h/" + other + "/remove", new() { ["person"] = guestId }, 403);
+    // Persistent forms carry a calendar month, never an index into the sample months.
+    const string ledgerUrl = "/ledger?month=2026-11";
+    var blank = await guest.GetStringAsync(ledgerUrl);
+    Check(blank.Contains("No entries yet") && !blank.Contains("Alex (sample)") &&
+        !blank.Contains("Reset sample activity"), "Sample data leaked into ledger");
+    var savedEntry = Expense();
+    savedEntry["month"] = "2026-11";
+    savedEntry["submission"] = Match(blank, "name=\"submission\" value=\"([^\"]+)\"");
+    var entryPath = prefix + "ledger-entry";
+    var budgetPath = prefix + "ledger-budget";
+    await Post(outsider, entryPath, new(savedEntry), 403);
+    await Post(guest, entryPath, new(savedEntry) { ["date"] = "2026-10-31" }, 400);
+    await Post(guest, entryPath, new(savedEntry) { ["amount"] = "25.001" }, 400);
+    await Post(guest, prefix + "entry", new(savedEntry), 400);
+    await Post(guest, entryPath, Expense(), 400);
+    var savedAttempts = await Task.WhenAll(Post(guest, entryPath, new(savedEntry), page: blank),
+        Post(guest, entryPath, new(savedEntry), page: blank));
+    Check(savedAttempts.Count(x => x.EndsWith("saved=entry")) == 1 &&
+        savedAttempts.Count(x => x.EndsWith("saved=duplicate")) == 1, "Duplicate ledger entry recorded");
+    await Post(guest, entryPath, new(savedEntry) { ["amount"] = "60" }, 409);
+    var secondExpense = new Dictionary<string,string>(savedEntry) { ["submission"] = Guid.NewGuid().ToString("N") };
+    await Post(guest, entryPath, secondExpense);
+    await Post(owner, entryPath, new(savedEntry) { ["kind"] = "Contribution", ["amount"] = "100.11",
+        ["submission"] = Guid.NewGuid().ToString("N") });
+    var savedBudget = new Dictionary<string,string>(savedEntry)
+    {
+        ["amount"] = "400", ["version"] = "0", ["submission"] = Guid.NewGuid().ToString("N")
+    };
+    await Post(owner, budgetPath, new(savedBudget));
+    Check((await Post(owner, budgetPath, new(savedBudget))).EndsWith("saved=duplicate"), "Replayed budget changed ledger");
+    await Post(guest, budgetPath, new(savedBudget) { ["amount"] = "800" }, 409);
+    var budgetPage = await guest.GetStringAsync(ledgerUrl + "&view=Budgets");
+    var version = Match(budgetPage, "id=\"limit-Groceries\"[\\s\\S]+?name=\"version\" value=\"([0-9]+)\"");
+    await Post(guest, budgetPath, new(savedBudget) { ["version"] = version, ["amount"] = "800" });
+    await Post(owner, prefix + "reset", new());
+    var ledgerPage = await owner.GetStringAsync(ledgerUrl);
+    Check(ledgerPage.Contains("50.11") && ledgerPage.Contains("800") && ledgerPage.Contains("Guest") &&
+        ledgerPage.Contains("100.11"), "Ledger totals, budget revision or attribution lost");
+    Check((await outsider.GetStringAsync(ledgerUrl)).Contains("No entries yet") &&
+        (await owner.GetStringAsync("/ledger?month=2026-10")).Contains("No entries yet"),
+        "Ledger leaked across households or months");
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AccessDb>();
+        Check(await db.Ledger.CountAsync() == 5 &&
+            await db.Ledger.CountAsync(r => r.AuthorId == guestId && r.Kind == LedgerKind.Expense) == 2,
+            "Expected two purchases, one contribution and two budget revisions");
+    }
+    Console.WriteLine("PASS: saved entries, month and household isolation, concurrent replay and stale budgets");
+
     await Post(owner, prefix + "role", new() { ["person"] = guestId, ["access"] = "Viewer" });
+    await Post(guest, entryPath, new(secondExpense), 403, blank);
+    await Post(guest, budgetPath, new(savedBudget), 403, blank);
     await Post(guest, prefix + "entry", Expense(), 403, editorPage);
     await Post(owner, prefix + "remove", new() { ["person"] = guestId });
     var denied = await guest.PostAsync(prefix + "entry", new FormUrlEncodedContent(new Dictionary<string,string> {
@@ -133,6 +185,8 @@ try
     Check(!(await guest.GetStringAsync("/")).Contains("Maple House"), "Removed member still has access");
     Console.WriteLine("PASS: household isolation, stale form denial and revocation");
     await Post(guest, "/account/login", NewAccount("Guest"));
+    Check(!(await guest.GetStringAsync(ledgerUrl)).Contains("50.11"), "Removed user retained ledger access");
+    Check((await owner.GetStringAsync(ledgerUrl)).Contains("Guest"), "Removal erased ledger attribution");
     Check((await guest.GetStringAsync("/")).Contains("no household"), "Removed account still has a household");
     await Post(guest, "/account/join", new() { ["code"] = await Invite() });
     var rejoined = await guest.GetStringAsync("/members");

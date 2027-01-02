@@ -29,5 +29,19 @@ internal static class UpgradeChecks
             Directory.GetFiles(directory, "legacy.db.phase2-*.db").Length != 1)
             throw new InvalidOperationException("Upgrade failed to preserve Phase 2 data.");
         Console.WriteLine("PASS: legacy backup, account roles, invite conversion and repeat startup");
+
+        var existing = Path.Combine(directory, "existing.db");
+        using var phase25 = new AccessDb(new DbContextOptionsBuilder<AccessDb>().UseSqlite($"Data Source={existing}").Options);
+        phase25.GetService<IMigrator>().Migrate("20270102004345_HouseholdAdministration");
+        phase25.Homes.Add(new Home { Id = home, Name = "Existing household" });
+        phase25.Events.Add(new AccessEvent { HomeId = home, Actor = "First", Change = "Created the household" });
+        phase25.SaveChanges();
+        phase25.ChangeTracker.Clear();
+        AccessSchema.Upgrade(phase25);
+        AccessSchema.Upgrade(phase25);
+        if (phase25.Ledger.Any() || phase25.Events.Single().HomeId != home ||
+            Directory.GetFiles(directory, "existing.db.before-upgrade-*.db").Length != 1)
+            throw new InvalidOperationException("Phase 2.5 upgrade altered access history or populated sample records.");
+        Console.WriteLine("PASS: Phase 2.5 migration backs up once and starts with an empty ledger");
     }
 }

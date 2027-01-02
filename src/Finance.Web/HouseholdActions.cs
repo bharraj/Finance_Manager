@@ -32,33 +32,59 @@ internal static class HouseholdActions
             samples.Reset(homeId);
             return Results.LocalRedirect("/?saved=reset");
         }
+        var persistent = action is "ledger-entry" or "ledger-budget";
+        var budget = action is "budget" or "ledger-budget";
+        if (!budget && action is not ("entry" or "ledger-entry")) return Results.NotFound();
+        var index = 0;
+        DateOnly start;
+        if (persistent)
+        {
+            if (!SharedLedger.TryMonth(form["month"].ToString(), out start)) return Results.BadRequest();
+        }
+        else
+        {
+            if (!int.TryParse(form["month"], out index) || index is < 0 or > 2) return Results.BadRequest();
+            start = new DateOnly(2026, index + 9, 1);
+        }
+
         if (!Guid.TryParseExact(form["submission"], "N", out var submission) || submission == Guid.Empty ||
-            !int.TryParse(form["month"], out var index) || index is < 0 or > 2 ||
             !decimal.TryParse(form["amount"], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) ||
-            amount is < 0 or > 999999.99m || decimal.Round(amount, 2) != amount)
+            amount is < 0 or > 999999.99m || decimal.Round(amount, 2) != amount ||
+            form.ContainsKey("member") || form.ContainsKey("person"))
             return Results.BadRequest();
 
         var cents = (long)(amount * 100);
-        var contribution = action == "entry" && form["kind"] == "Contribution";
-        if (!Enum.TryParse<Category>(form["category"], out var category) || !Enum.IsDefined(category))
+        var kind = budget ? LedgerKind.Budget : form["kind"].ToString() switch
         {
-            if (!contribution) return Results.BadRequest();
-        }
-        if (action == "budget")
-        {
-            if (!samples.Change(homeId, user.Id, submission, index, month => month.SetLimit(category, cents)))
-                return Results.LocalRedirect($"/?view=Budgets&month={index}&saved=duplicate");
-            return Results.LocalRedirect($"/?view=Budgets&month={index}&saved=budget");
-        }
-        if (action != "entry" || cents == 0 || (!contribution && form["kind"] != "Expense") ||
-            form.ContainsKey("member") || form.ContainsKey("person") ||
+            "Contribution" => LedgerKind.Contribution, "Expense" => LedgerKind.Expense, _ => (LedgerKind?)null
+        };
+        var date = start;
+        if (kind is null || (!budget && (cents == 0 ||
             !DateOnly.TryParseExact(form["date"], "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var date) || date.Year != 2026 || date.Month != index + 9)
+                DateTimeStyles.None, out date) || date.Year != start.Year || date.Month != start.Month)))
             return Results.BadRequest();
 
-        var entry = new Entry(date, cents, new Member(user.UserName!), contribution ? null : category);
-        if (!samples.Change(homeId, user.Id, submission, index, month => month.Add(entry)))
-            return Results.LocalRedirect($"/?month={index}&saved=duplicate");
-        return Results.LocalRedirect($"/?month={index}&saved=entry");
+        Category? category = null;
+        if (kind != LedgerKind.Contribution)
+        {
+            if (!Enum.TryParse<Category>(form["category"], out var parsed) || !Enum.IsDefined(parsed))
+                return Results.BadRequest();
+            category = parsed;
+        }
+        if (persistent)
+        {
+            var result = await SharedLedger.SaveAsync(db, user, submission, start, kind.Value, date, category, cents, form);
+            await transaction.CommitAsync();
+            return result;
+        }
+
+        var changed = samples.Change(homeId, user.Id, submission, index, month =>
+        {
+            if (budget) month.SetLimit(category!.Value, cents);
+            else month.Add(new Entry(date, cents, new Member(user.UserName!), category));
+        });
+        var saved = changed ? action : "duplicate";
+        var view = budget ? "view=Budgets&" : "";
+        return Results.LocalRedirect($"/?{view}month={index}&saved={saved}");
     }
 }

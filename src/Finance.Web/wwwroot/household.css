@@ -193,3 +193,10 @@ footer button { margin:8px auto }
 .start-guide { background:#e8f1ec; border-radius:14px; margin-top:20px; padding:16px 22px; font-size:14px }
 .start-guide summary { cursor:pointer; font-weight:600; color:var(--teal) }
 .start-guide p { margin-top:10px; max-width:78ch }
+.workspace { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:20px 0 }
+.workspace .identity { margin:0 }
+.mode { display:flex; background:white; padding:4px; border:1px solid var(--line); border-radius:12px }
+.mode a { color:var(--muted); font-size:13px; font-weight:600; padding:8px 14px; border-radius:9px; text-decoration:none }
+.mode [aria-current] { color:white; background:var(--teal) }
+.ledger-info { background:#fff1d8; color:#674817; padding:13px 18px; border-radius:12px; font-size:14px; margin-bottom:18px }
+@media(max-width:500px) { .mode { width:100% } .mode a { flex:1; padding-inline:5px; text-align:center } }

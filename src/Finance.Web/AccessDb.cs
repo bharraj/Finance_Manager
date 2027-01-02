@@ -43,6 +43,7 @@ public sealed class AccessDb(DbContextOptions<AccessDb> options) : IdentityDbCon
     public DbSet<Home> Homes => Set<Home>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
+    public DbSet<LedgerRecord> Ledger => Set<LedgerRecord>();
     public DbSet<AccessEvent> Events => Set<AccessEvent>();
 
     public void Record(Person actor, string change) => Events.Add(new AccessEvent
@@ -53,6 +54,20 @@ public sealed class AccessDb(DbContextOptions<AccessDb> options) : IdentityDbCon
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        var ledger = builder.Entity<LedgerRecord>();
+        ledger.HasIndex(r => new { r.HomeId, r.AuthorId, r.SubmissionId }).IsUnique();
+        ledger.HasIndex(r => new { r.HomeId, r.Date });
+        ledger.HasOne<Home>().WithMany().HasForeignKey(r => r.HomeId).OnDelete(DeleteBehavior.Restrict);
+        ledger.HasOne<Person>().WithMany().HasForeignKey(r => r.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        ledger.Property(r => r.Kind).HasConversion<string>();
+        ledger.Property(r => r.Category).HasConversion<string>();
+        ledger.ToTable("Ledger", table =>
+        {
+            table.HasCheckConstraint("CK_Ledger_Amount",
+                "Cents BETWEEN 0 AND 99999999 AND (Kind = 'Budget' OR Cents > 0)");
+            table.HasCheckConstraint("CK_Ledger_Kind",
+                "(Kind = 'Contribution' AND Category IS NULL) OR (Kind IN ('Expense', 'Budget') AND Category IS NOT NULL)");
+        });
         builder.Entity<AccessEvent>().HasIndex(e => new { e.HomeId, e.Id });
         builder.Entity<AccessEvent>().HasOne<Home>().WithMany().HasForeignKey(e => e.HomeId);
         builder.Entity<Invitation>().HasOne<Home>().WithMany().HasForeignKey(x => x.HomeId);

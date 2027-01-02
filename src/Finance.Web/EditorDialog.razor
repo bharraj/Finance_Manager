@@ -3,12 +3,12 @@
         <h2 id="title-@Id">@(BudgetCategory is null ? "Add shared entry" : $"{BudgetCategory} budget")</h2>
         <button class="icon" aria-label="Close dialog" data-close><Icon Name="close"/></button>
     </div>
-    <form method="post" action="/h/@User.HomeId/@(BudgetCategory is null ? "entry" : "budget")">
+    <form method="post" action="/h/@User.HomeId/@Action">
         <AntiforgeryToken />
         <input type="hidden" name="submission" value="@Guid.NewGuid().ToString("N")" />
-        <input type="hidden" name="month" value="@Index" />
+        <input type="hidden" name="month" value="@(Persistent ? SharedLedger.Period(Month.Start) : Index.ToString(CultureInfo.InvariantCulture))" />
         <div class="fields">
-            <p>Use fictional amounts only. Household members can see confirmed changes.</p>
+            <p>@(Persistent ? "This change will be saved in the shared ledger. Use test amounts only." : "Use fictional amounts only. Household members can see confirmed changes.")</p>
             @if (BudgetCategory is null)
             {
                 <label>Type<select name="kind"><option>Expense</option><option>Contribution</option></select></label>
@@ -18,10 +18,11 @@
                         <option value="@item" selected="@(item == Category.Groceries)">@item</option>
                     }
                 </select></label>
-                <label>Date<input type="date" name="date" value="@Iso(Month.End)" min="@Iso(Month.Start)" max="@Iso(Month.End)" required /></label>
+                <label>Date<input type="date" name="date" value="@Iso(DefaultDate)" min="@Iso(Month.Start)" max="@Iso(Month.End)" required /></label>
             }
             else
             {
+                <input type="hidden" name="version" value="@Version" />
                 <input type="hidden" name="category" value="@BudgetCategory" />
             }
             <label>@(BudgetCategory is null ? "Amount" : "Monthly limit") (CAD)
@@ -34,7 +35,7 @@
         @if (BudgetCategory is null)
         {
             <div class="preview" hidden>
-                <p>All members of <b>@User.Home!.Name</b> will see this entry.</p>
+                <p>All members of <b>@User.Home!.Name</b> will see this @(Persistent ? "saved ledger entry" : "sample entry").</p>
                 <dl>
                     <dt>Type</dt><dd data-value="kind"></dd>
                     <dt>Amount (CAD)</dt><dd data-value="amount"></dd>
@@ -53,7 +54,15 @@
     [Parameter, EditorRequired] public HouseholdMonth Month { get; set; } = default!;
     [Parameter] public int Index { get; set; }
     [Parameter] public Category? BudgetCategory { get; set; }
+    [Parameter] public bool Persistent { get; set; }
+    [Parameter] public long Version { get; set; }
+    private string Action => (Persistent ? "ledger-" : "") + (BudgetCategory is null ? "entry" : "budget");
+    private DateOnly DefaultDate => Persistent
+        ? DateOnly.FromDayNumber(Math.Clamp(DateOnly.FromDateTime(DateTime.Today).DayNumber, Month.Start.DayNumber, Month.End.DayNumber))
+        : Month.End;
     private string Id => BudgetCategory is null ? "entry" : $"limit-{BudgetCategory}";
-    private string Amount => BudgetCategory is { } c ? (Month.Limit(c) / 100m).ToString(CultureInfo.InvariantCulture) : "25";
+    private string Amount => BudgetCategory is { } c
+        ? (Month.Limit(c) / 100m).ToString(CultureInfo.InvariantCulture)
+        : Persistent ? string.Empty : "25";
     private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

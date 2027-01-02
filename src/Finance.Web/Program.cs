@@ -64,11 +64,15 @@ using (var scope = app.Services.CreateScope())
 app.UseStatusCodePages(async status =>
 {
     var response = status.HttpContext.Response;
+    var action = status.HttpContext.Request.RouteValues["action"] as string;
+    var ledger = action is "ledger-entry" or "ledger-budget";
+    var destination = ledger ? "/ledger" : "/";
     var (title, message) = response.StatusCode switch
     {
         400 => ("Please reload the page", "The form expired or contained invalid information. No changes were saved."),
         403 => ("Access unavailable", "Your permissions may have changed. This action was blocked and no changes were saved."),
         404 => ("Page unavailable", "The page or invitation could not be found."),
+        409 when ledger => ("Check the latest ledger", "This form conflicts with a saved change. Reopen the ledger and review the current amount before submitting again."),
         409 => ("Please check the latest changes", "This action conflicted with the current household or account settings. Refresh and try again."),
         _ => ("Request unsuccessful", "Check the dashboard before retrying.")
     };
@@ -78,7 +82,7 @@ app.UseStatusCodePages(async status =>
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <title>{title} · Finance Manager</title><link rel="stylesheet" href="/household.css"></head>
         <body><main class="problem"><section><span class="badge">Finance Manager</span>
-        <h1>{title}</h1><p>{message}</p><a href="/">Return to dashboard</a></section></main></body></html>
+        <h1>{title}</h1><p>{message}</p><a href="{destination}">Return to dashboard</a></section></main></body></html>
         """);
 });
 app.UseAuthentication();

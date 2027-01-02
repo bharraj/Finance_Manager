@@ -15,8 +15,12 @@ public static class AccessSchema
         try
         {
             var connection = (SqliteConnection)db.Database.GetDbConnection();
-            if (!db.Database.GetAppliedMigrations().Any() && Schema(connection).Length != 0)
-                AdoptLegacy(db, connection);
+            if (!db.Database.GetAppliedMigrations().Any())
+            {
+                if (Schema(connection).Length != 0) AdoptLegacy(db, connection);
+            }
+            else if (db.Database.GetPendingMigrations().Any())
+                Backup(connection, "before-upgrade");
 
             db.Database.Migrate();
         }
@@ -47,16 +51,7 @@ public static class AccessSchema
         if (!Schema(source).SequenceEqual(Schema((SqliteConnection)reference.Database.GetDbConnection())))
             throw new InvalidOperationException("Unrecognized access database. Check the schema before upgrading.");
 
-        var backup = new SqliteConnectionStringBuilder
-        {
-            DataSource = source.DataSource + $".phase2-{Guid.NewGuid():N}.db", Pooling = false
-        };
-        using (var destination = new SqliteConnection(backup.ToString()))
-        {
-            destination.Open();
-            source.BackupDatabase(destination);
-        }
-
+        Backup(source, "phase2");
         using var transaction = db.Database.BeginTransaction();
         source.CreateFunction<string, string>("invite_hash", Codes.Hash);
         db.Database.ExecuteSqlRaw("UPDATE Invitations SET Id = invite_hash(Id)");
@@ -64,5 +59,16 @@ public static class AccessSchema
         db.Database.ExecuteSqlRaw(history.GetCreateIfNotExistsScript());
         db.Database.ExecuteSqlRaw(history.GetInsertScript(new HistoryRow(Baseline, ProductInfo.GetVersion())));
         transaction.Commit();
+    }
+
+    private static void Backup(SqliteConnection source, string label)
+    {
+        var backup = new SqliteConnectionStringBuilder
+        {
+            DataSource = source.DataSource + $".{label}-{Guid.NewGuid():N}.db", Pooling = false
+        };
+        using var destination = new SqliteConnection(backup.ToString());
+        destination.Open();
+        source.BackupDatabase(destination);
     }
 }
