@@ -1,0 +1,23 @@
+<div class="code-card" role="status">
+    @if (code is null)
+    {
+        <b>Code no longer visible</b>
+        <p>Codes are shown once. If you missed yours, replace it before continuing.</p>
+    }
+    else
+    {
+        <b>@(Kind == "invite" ? "Invitation code" : "Your personal recovery code")</b>
+        <p>@(Kind == "invite" ? "Shown once. Share privately with the intended member." :
+            "Shown once. Store it in your own password manager, away from the household server.")</p>
+        <div class="code-copy"><code>@(code)</code><button type="button" data-copy>Copy code</button></div>
+    }
+</div>
+@code {
+    [Parameter, EditorRequired] public Person User { get; set; } = default!;
+    [Parameter, EditorRequired] public string Kind { get; set; } = default!;
+    [CascadingParameter] private HttpContext Context { get; set; } = default!;
+    [Inject] private CodeDisplay Display { get; set; } = default!;
+    private string? code;
+    protected override void OnInitialized() =>
+        code = Display.Take(User, Kind, Context.Request.Query["issued"]);
+}

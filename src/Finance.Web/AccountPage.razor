@@ -1,0 +1,81 @@
+<main class="wrap access">
+    <div class="welcome">
+        <div class="brand"><span class="mark"><Icon Name="Housing" Size="23"/></span> Finance Manager</div>
+        <div class="welcome-copy">
+            <h1>One household.<br />Separate sign-ins.</h1>
+            <p>Plan shared spending together. Keep personal statements on your own devices.</p>
+        </div>
+    </div>
+    <section class="authcard">
+        <div class="badge">Local preview</div>
+        <h2>@(create ? "Create a household" : join ? "Join a household" : recover ? "Reset your password" : "Welcome back")</h2>
+        <p class="sub">@(create ? "You’ll manage invitations and member permissions." :
+            recover ? "Use the personal recovery code saved from Account settings." :
+            join ? "Use a single-use code from the household owner." : "Sign in to see your shared dashboard.")</p>
+        @if (Context.Request.Query["saved"] == "recovered")
+        {
+            <p class="notice" role="status">Password reset. Sign in and create a new recovery code in Settings.</p>
+        }
+        @if (error is not null) { <p class="over" role="alert">@error</p> }
+        <form method="post" action="@($"/account/{action}")">
+            <AntiforgeryToken />
+            @if (create)
+            {
+                <label>Household name<input name="household" maxlength="50" placeholder="Maple House" required /></label>
+            }
+            @if (join)
+            {
+                <label>Invitation code<input name="code" autocomplete="off" maxlength="40" required /></label>
+            }
+            @if (Person is null)
+            {
+                <label>Username<input autocomplete="username" name="username" minlength="3" maxlength="32" required /></label>
+                @if (recover)
+                {
+                    <label>Recovery code<input name="code" autocomplete="off" maxlength="40" required /></label>
+                }
+                @if (join || create || recover)
+                {
+                    <NewPassword Label="@(recover ? "New password" : "Password")" />
+                }
+                else
+                {
+                    <label>Password<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required /></label>
+                }
+            }
+            else { <p>Signed in as <b>@Person.UserName</b>. You currently have no household.</p> }
+            <button class="primary">@(create ? "Create household" : join ? "Join household" : recover ? "Reset password" : "Sign in") <Icon Name="arrow"/></button>
+        </form>
+        @if (Person is null)
+        {
+            <div class="account-links">
+                @if (create || join || recover) { <a href="/">Back to sign in</a> }
+                @if (action == "login") { <a href="/recover">Forgot password?</a> }
+                @if (!create && !recover) { <a href="/create">Create household</a> }
+                @if (!join && !recover) { <a href="/join">Join with a code</a> }
+            </div>
+        }
+        else { <div class="account-links"><a href="/settings">Settings</a><SignOut /></div> }
+    </section>
+    <footer>Accounts and permissions are saved on this PC. Use fictional financial entries only.</footer>
+</main>
+
+@code {
+    [CascadingParameter] private HttpContext Context { get; set; } = default!;
+    [Parameter] public Person? Person { get; set; }
+    private bool create => Context.Request.Path == "/create" && Person is null;
+    private bool join => Person is not null || Context.Request.Path == "/join";
+    private bool recover => Context.Request.Path == "/recover" && Person is null;
+    private string action => recover ? "recover" : create ? "create" : join ? "join" : "login";
+    private string? error => Context.Request.Query["error"].ToString() switch
+    {
+        "recover" => "Check your username and recovery code. Codes work only once.",
+        "confirm" => "Check the password length and make sure both password fields match.",
+        "policy" => "Choose a password that meets the requirements below.",
+        "account" => "Choose an available username (3–32 letters, digits or . _ @ + -) and check the password requirements.",
+        "invite" => "This invitation is invalid, expired or already used.",
+        "name" => "Enter a household name.",
+        "login" => "Sign-in failed. Check your credentials or wait 10 minutes after five failed attempts.",
+        _ => null
+    };
+}

@@ -4,7 +4,7 @@ body { margin:0; font:15px/1.45 "Segoe UI",system-ui,sans-serif; color:var(--ink
 .wrap { width:min(1140px,92%); margin:auto }
 header { background:white; border-bottom:1px solid var(--line) }
 .bar,.brand,nav,.aside,.heading,.tools,.switch,.panelhead,.person,.activity,.budget,.row,.actions,.notice,button,.totals { display:flex; align-items:center }
-.bar { gap:6%; min-height:74px }
+.bar { gap:3%; min-height:74px }
 .brand { gap:10px; font-size:19px; font-weight:700; letter-spacing:-.7px; white-space:nowrap }
 button,input,select { font:inherit; color:inherit }
 button { cursor:pointer; background:none; border:0; gap:7px; justify-content:center; padding:9px 12px; font-weight:600; font-size:14px; border-radius:9px }
@@ -12,13 +12,13 @@ button:hover { background:#eff4f1 }
 :focus-visible { outline:3px solid #33947a; outline-offset:3px }
 button:disabled { opacity:.31; cursor:default; background:none }
 nav { gap:6px }
-nav button { color:var(--muted); padding:9px 17px }
+nav a { color:var(--muted); padding:9px 17px }
 nav [aria-current] { background:#e6f2ec; color:var(--teal) }
 .aside { margin-left:auto; gap:10px }
 .badge { background:#faf1d9; color:#805811; padding:5px 11px; border-radius:30px; font-size:12px; font-weight:600 }
 .icon { width:34px; height:34px; padding:0; color:var(--muted); flex-shrink:0 }
 .heading,.row,.notice,.panelhead { justify-content:space-between; gap:12px }
-.heading { margin:36px 0 24px }
+.heading { margin:12px 0 24px }
 h1,h2,p { margin:0 }
 h1 { font-size:clamp(25px,3vw,32px); font-weight:650; letter-spacing:-1.2px }
 h2 { font-size:18px; letter-spacing:-.45px; font-weight:650 }
@@ -80,13 +80,13 @@ dd { font-weight:600; margin:0; text-align:right }
  .grid { grid-template-columns:1.1fr 1fr; gap:14px }
  section { padding:19px }
  .hero { background-size:92% auto; padding:25px }
- nav button { padding:9px 12px }
+ nav a { padding:9px 12px }
 }
 @media(max-width:780px) {
  .wrap { max-width:590px }
  .bar { flex-wrap:wrap; padding:14px 0 10px; row-gap:13px }
  nav { order:3; width:100% }
- nav button { flex:1 }
+ nav a { flex:1 }
  .heading { flex-direction:column; align-items:stretch; margin:22px 0 16px }
  .tools { justify-content:space-between; gap:7px }
  .grid { grid-template-columns:100% }
@@ -114,5 +114,82 @@ dd { font-weight:600; margin:0; text-align:right }
  .switch { flex:1; justify-content:space-between }
  .tools .primary { width:100% }
  .badge { display:none }
- nav button { padding-inline:5px }
+ nav a { padding-inline:5px }
 }
+[hidden] { display:none!important }
+a { color:var(--teal); text-underline-offset:3px }
+nav a,a.icon,a.link { text-decoration:none; display:inline-flex; gap:6px; align-items:center; justify-content:center; font-size:14px; font-weight:600; border-radius:9px }
+a.icon:not([href]) { opacity:.35 }
+a[href]:hover { background:#e8f1ec }
+.identity { margin-top:22px; color:var(--muted); font-size:14px; overflow-wrap:anywhere }
+.access { display:grid; grid-template-columns:1fr 1fr; max-width:940px; margin:clamp(2rem,10vh,9rem) auto 0 }
+.welcome { border-radius:24px 0 0 24px; background:#124f47 url(hills.svg) right bottom / 115% auto no-repeat; padding:44px; color:white; min-height:550px }
+.welcome .brand { font-size:20px }
+.mark { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#cce8b7; color:var(--teal) }
+.welcome-copy { margin:78px 0 145px }
+.welcome-copy h1 { font-size:clamp(30px,3.3vw,42px); line-height:1.15; font-weight:600; letter-spacing:-1.5px }
+.welcome-copy p { max-width:320px; margin-top:19px; color:#d6ebe1; line-height:1.6 }
+.authcard { border-radius:0 24px 24px 0; padding:40px; display:flex; flex-direction:column; justify-content:center; gap:11px }
+.authcard .badge { width:fit-content }
+.authcard h2 { font-size:26px; letter-spacing:-.8px }
+.authcard p { font-size:14px }
+.authcard form { margin:12px 0 0 }
+.authcard input { padding:12px }
+.authcard .primary { width:100%; margin:20px 0 9px }
+.account-links,.member-row,.invite { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+.account-links { justify-content:space-between; font-size:14px; font-weight:600 }
+.access footer { grid-column:1/-1 }
+.members h2,.person b,.member-row { overflow-wrap:anywhere }
+.member-row { border-top:1px solid var(--line); padding:14px 0; margin-top:10px }
+.member-row>:first-child { margin-right:auto }
+.member-row code { font-size:15px; user-select:all }
+.danger { color:#a53e2d }
+.invite { margin:18px 0 }
+.members p { margin:8px 0 15px }
+footer button { margin:8px auto }
+@media(max-width:960px) {
+ .bar { flex-wrap:wrap; padding:14px 0; row-gap:10px }
+ nav { order:3; width:100% }
+ nav a { flex:1 }
+}
+@media(max-width:780px) {
+ .access { grid-template-columns:100%; margin-top:20px }
+ .welcome { min-height:0; padding:20px 24px; border-radius:18px 18px 0 0; background-size:65% auto }
+ .welcome-copy { margin:22px 0 6px }
+ .welcome-copy h1 { font-size:25px }
+ .welcome-copy p { display:none }
+ .authcard { border-radius:0 0 18px 18px; padding:24px }
+ .member-row code { font-size:13px }
+ nav a { font-size:13px; padding:9px 3px }
+}
+@media(max-width:390px) {
+ nav { gap:0 }
+ nav a { font-size:12px }
+ .account-links { font-size:13px }
+}
+
+.settings { max-width:960px }
+.settings .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.settings .sub { margin:8px 0 20px }
+.settings .brand { text-decoration:none }
+.code-card { background:#e8f5ee; color:var(--teal); padding:18px; border-radius:13px; margin:16px 0 }
+.code-card p { font-size:14px; margin:5px 0 12px }
+.code-copy { display:flex; gap:9px; align-items:center; flex-wrap:wrap }
+.code-copy code { overflow-wrap:anywhere; user-select:all; letter-spacing:.02em }
+.code-copy button { background:white; border:1px solid #c1ddd4 }
+.password-field { display:block; position:relative }
+.password-field input { padding-right:62px }
+.password-field button { position:absolute; top:50%; transform:translateY(-50%); right:3px; color:var(--accent); font-size:13px }
+.ownership { font-size:13px }
+.ownership[open] { flex-basis:100%; padding:15px; background:var(--soft); border-radius:12px }
+.ownership label,.ownership .invite { margin-bottom:0 }
+.ownership summary { color:var(--accent); cursor:pointer; font-weight:600 }
+.warning { color:#903a25; background:#fff1df }
+.problem { max-width:530px; margin:14vh auto; width:92% }
+.problem p { margin:12px 0 22px }
+@media(max-width:1050px) { .bar { flex-wrap:wrap; padding:14px 0; row-gap:10px } nav { order:3; width:100% } nav a { flex:1 } }
+@media(max-width:780px) { .settings .grid { grid-template-columns:100% } }
+@media(max-width:500px) { .aside .link { padding:5px; font-size:12px } .bar { gap:8px } .ownership .invite { align-items:start } }
+.start-guide { background:#e8f1ec; border-radius:14px; margin-top:20px; padding:16px 22px; font-size:14px }
+.start-guide summary { cursor:pointer; font-weight:600; color:var(--teal) }
+.start-guide p { margin-top:10px; max-width:78ch }

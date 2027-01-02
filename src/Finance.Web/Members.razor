@@ -1,0 +1,113 @@
+@inject AccessDb Db
+<section class="full members">
+    <div class="panelhead"><h2>@User.Home!.Name</h2><span class="badge">@User.Access</span></div>
+    <p class="sub">Viewers can read shared activity. Editors can also record entries and set budgets. Owners manage access. Every member can see the full shared history.</p>
+    @foreach (var other in people)
+    {
+        <div class="member-row">
+            <b>@other.UserName @(other.Id == User.Id ? "(you)" : "")</b>
+            <span>@other.Access</span>
+            @if (User.Access == Access.Owner && other.Id != User.Id && other.Access != Access.Owner)
+            {
+                <form method="post" action="/h/@User.HomeId/role">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="person" value="@other.Id" />
+                    <button name="access" value="@(other.Access == Access.Editor ? "Viewer" : "Editor")" class="link">
+                        @(other.Access == Access.Editor ? "Make viewer" : "Make editor")
+                    </button>
+                </form>
+                <form method="post" action="/h/@User.HomeId/remove" data-confirm="Remove this member’s access to the household?">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="person" value="@other.Id" />
+                    <button class="danger">Remove</button>
+                </form>
+            }
+            @if (User.Access == Access.Owner && other.Id != User.Id)
+            {
+                <details class="ownership">
+                    <summary>@(other.Access == Access.Owner ? "Manage owner" : "Make co-owner")</summary>
+                    <p class="sub">All owners have equal access. Another owner can change your role or remove you. You cannot change your own role.</p>
+                    <form class="invite" method="post" action="/h/@User.HomeId/role" data-confirm="Update ownership for @other.UserName?">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="person" value="@other.Id" />
+                        <label>Your current password<input type="password" name="current" autocomplete="current-password" maxlength="128" required /></label>
+                        @if (other.Access == Access.Owner)
+                        {
+                            <button name="access" value="Editor" class="link">Make editor</button>
+                            <button name="access" value="Viewer" class="link">Make viewer</button>
+                            <button formaction="/h/@User.HomeId/remove" class="danger">Remove from household</button>
+                        }
+                        else
+                        {
+                            <button name="access" value="Owner" class="primary">Confirm co-owner</button>
+                        }
+                    </form>
+                </details>
+            }
+        </div>
+    }
+</section>
+@if (User.Access == Access.Owner)
+{
+    <section class="full members">
+        <h2>Invite a member</h2>
+        <p class="sub">Give the code privately to one person. Anyone with the code can join once within 24 hours. No message is sent.</p>
+        @if (Context.Request.Query.ContainsKey("issued"))
+        {
+            <CodeCard User="User" Kind="invite" />
+        }
+        <form class="invite" method="post" action="/h/@User.HomeId/invite">
+            <AntiforgeryToken />
+            <select name="access" aria-label="Access for new member">
+                <option value="Viewer">Viewer · read only</option>
+                <option value="Editor">Editor · can make changes</option>
+            </select>
+            <button class="primary">Create code</button>
+        </form>
+        @foreach (var invite in invitations)
+        {
+            <div class="member-row">
+                <div><b>Pending invitation</b><div class="sub">@invite.Access · expires @invite.ExpiresUtc.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture) UTC</div></div>
+                <form method="post" action="/h/@User.HomeId/cancel">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="invitation" value="@invite.Id" />
+                    <button class="danger">Cancel code</button>
+                </form>
+            </div>
+        }
+    </section>
+    <section class="full members">
+        <h2>Access history</h2>
+        <p class="sub">Only owners can see this log. Times are in UTC. Events start with Phase 2.5.</p>
+        @if (history.Count == 0) { <p>No access changes recorded yet.</p> }
+        @foreach (var item in history.Take(25))
+        {
+            <div class="member-row"><div><b>@item.Actor</b> · @item.Change</div>
+                <time class="sub">@item.AtUtc.ToString("MMM d, yyyy · HH:mm", CultureInfo.InvariantCulture)</time>
+            </div>
+        }
+        @if (history.Count > 25) { <a href="/members?before=@history[24].Id">Older changes</a> }
+        @if (Context.Request.Query.ContainsKey("before")) { <a href="/members">Latest changes</a> }
+    </section>
+}
+
+@code {
+    [CascadingParameter] private HttpContext Context { get; set; } = default!;
+    private List<AccessEvent> history = [];
+    [Parameter, EditorRequired] public Person User { get; set; } = default!;
+    private List<Person> people = [];
+    private List<Invitation> invitations = [];
+    protected override async Task OnInitializedAsync()
+    {
+        people = await Db.Users.AsNoTracking().Where(p => p.HomeId == User.HomeId)
+            .OrderByDescending(p => p.Access).ThenBy(p => p.UserName).ToListAsync();
+        if (User.Access == Access.Owner)
+        {
+            var before = long.TryParse(Context.Request.Query["before"], out var id) ? id : long.MaxValue;
+            history = await Db.Events.AsNoTracking().Where(e => e.HomeId == User.HomeId && e.Id < before)
+                .OrderByDescending(e => e.Id).Take(26).ToListAsync();
+            invitations = await Db.Invitations.AsNoTracking().Where(i => i.HomeId == User.HomeId &&
+                i.ExpiresUtc > DateTime.UtcNow).OrderByDescending(i => i.ExpiresUtc).ToListAsync();
+        }
+    }
+}

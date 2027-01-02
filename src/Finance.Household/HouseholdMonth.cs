@@ -2,7 +2,12 @@ namespace Finance.Household;
 
 // An expense uses the shared pool. A contribution funds it. Neither represents personal income.
 public enum Category { Housing, Groceries, Utilities, Transport, Leisure }
-public enum Member { Alex, Sam }
+public sealed record Member(string Name)
+{
+    public static readonly Member Alex = new("Alex (sample)");
+    public static readonly Member Sam = new("Sam (sample)");
+    public override string ToString() => Name;
+}
 public sealed record Entry(DateOnly Date, long Cents, Member Member, Category? Category)
 {
     public bool IsContribution => Category is null;
@@ -28,7 +33,7 @@ public sealed class HouseholdMonth
     public void Add(Entry entry)
     {
         if (entry.Date < Start || entry.Date > End || entry.Cents <= 0 ||
-            !Enum.IsDefined(entry.Member) || (entry.Category is { } category && !Enum.IsDefined(category)))
+            string.IsNullOrWhiteSpace(entry.Member?.Name) || (entry.Category is { } category && !Enum.IsDefined(category)))
             throw new ArgumentException("Choose a valid member, category, positive amount and date in this month.");
         entries.Add(entry);
     }
@@ -37,5 +42,13 @@ public sealed class HouseholdMonth
     {
         if (cents < 0 || !Enum.IsDefined(category)) throw new ArgumentOutOfRangeException(nameof(cents));
         limits[category] = cents;
+    }
+
+    public HouseholdMonth Snapshot()
+    {
+        var copy = new HouseholdMonth(Start);
+        copy.entries.AddRange(entries);
+        foreach (var pair in limits) copy.SetLimit(pair.Key, pair.Value);
+        return copy;
     }
 }

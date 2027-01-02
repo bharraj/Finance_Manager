@@ -1,105 +1,59 @@
-@inject IJSRuntime JS
-
-<dialog @ref="element" aria-labelledby="dialog-title" @onclose="Cancel">
+<dialog id="@Id" aria-labelledby="title-@Id">
     <div class="panelhead">
-        <h2 id="dialog-title">@Title</h2>
-        <button class="icon" aria-label="Close dialog" @onclick="Cancel"><Icon Name="close"/></button>
+        <h2 id="title-@Id">@(BudgetCategory is null ? "Add shared entry" : $"{BudgetCategory} budget")</h2>
+        <button class="icon" aria-label="Close dialog" data-close><Icon Name="close"/></button>
     </div>
-    @if (Mode == Editor.Reset)
-    {
-        <p>Restore all three sample months? Entries and budget changes in this demo session will be lost.</p>
-        <div class="actions"><button @onclick="Cancel">Cancel</button><button class="primary" @onclick="Save">Reset demo</button></div>
-    }
-    else if (preview)
-    {
-        <p>In a shared household, Alex and Sam would both see these details. This preview stays in your demo session.</p>
-        <dl>
-            <dt>Type</dt><dd>@kind</dd>
-            <dt>Amount</dt><dd>CAD @amount.ToString("N2", CultureInfo.InvariantCulture)</dd>
-            <dt>Recorded by</dt><dd>@member</dd>
-            <dt>Date</dt><dd>@date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</dd>
-            @if (kind == "Expense") { <dt>Category</dt><dd>@category</dd> }
-        </dl>
-        <div class="actions"><button @onclick="() => preview = false">Back</button><button class="primary" @onclick="Save">Confirm entry</button></div>
-    }
-    else
-    {
-        <form @onsubmit="Continue" @onsubmit:preventDefault>
-            <p>Use fictional amounts only. This session resets on reload.</p>
-            @if (Mode == Editor.Entry)
+    <form method="post" action="/h/@User.HomeId/@(BudgetCategory is null ? "entry" : "budget")">
+        <AntiforgeryToken />
+        <input type="hidden" name="submission" value="@Guid.NewGuid().ToString("N")" />
+        <input type="hidden" name="month" value="@Index" />
+        <div class="fields">
+            <p>Use fictional amounts only. Household members can see confirmed changes.</p>
+            @if (BudgetCategory is null)
             {
-                <label>Type<select @bind="kind"><option>Expense</option><option>Contribution</option></select></label>
-                @if (kind == "Expense")
-                {
-                    <label>Category<select @bind="category">
-                        @foreach (var item in Enum.GetValues<Category>()) { <option value="@item">@item</option> }
-                    </select></label>
-                }
-                <label>Recorded by<select @bind="member">
-                    @foreach (var person in Enum.GetValues<Member>()) { <option value="@person">@person</option> }
+                <label>Type<select name="kind"><option>Expense</option><option>Contribution</option></select></label>
+                <label class="category">Category<select name="category">
+                    @foreach (var item in Enum.GetValues<Category>())
+                    {
+                        <option value="@item" selected="@(item == Category.Groceries)">@item</option>
+                    }
                 </select></label>
-                <label>Date<input type="date" @bind="date" min="@Iso(Month.Start)" max="@Iso(Month.End)" required /></label>
+                <label>Date<input type="date" name="date" value="@Iso(Month.End)" min="@Iso(Month.Start)" max="@Iso(Month.End)" required /></label>
             }
-            <label>@(Mode == Editor.Budget ? "Monthly limit" : "Amount") (CAD)
-                <input type="number" inputmode="decimal" @bind="amount" min="@(Mode == Editor.Budget ? "0" : "0.01")" max="999999.99" step="0.01" required />
+            else
+            {
+                <input type="hidden" name="category" value="@BudgetCategory" />
+            }
+            <label>@(BudgetCategory is null ? "Amount" : "Monthly limit") (CAD)
+                <input type="number" inputmode="decimal" name="amount" value="@Amount" min="@(BudgetCategory is null ? "0.01" : "0")" max="999999.99" step="0.01" required />
             </label>
-            @if (error is not null) { <p role="alert" class="over">@error</p> }
-            <div class="actions"><button type="button" @onclick="Cancel">Cancel</button>
-                <button type="submit" class="primary">@(Mode == Editor.Budget ? "Save budget" : "Preview entry")</button>
+            <div class="actions"><button type="button" data-close>Cancel</button>
+                <button class="primary">@(BudgetCategory is null ? "Preview entry" : "Save budget")</button>
             </div>
-        </form>
-    }
+        </div>
+        @if (BudgetCategory is null)
+        {
+            <div class="preview" hidden>
+                <p>All members of <b>@User.Home!.Name</b> will see this entry.</p>
+                <dl>
+                    <dt>Type</dt><dd data-value="kind"></dd>
+                    <dt>Amount (CAD)</dt><dd data-value="amount"></dd>
+                    <dt>Recorded by</dt><dd>@User.UserName</dd>
+                    <dt>Date</dt><dd data-value="date"></dd>
+                    <dt>Category</dt><dd data-value="category"></dd>
+                </dl>
+                <div class="actions"><button type="button" data-back>Back</button><button class="primary">Confirm entry</button></div>
+            </div>
+        }
+    </form>
 </dialog>
 
 @code {
-    [Parameter] public Editor Mode { get; set; }
+    [Parameter, EditorRequired] public Person User { get; set; } = default!;
     [Parameter, EditorRequired] public HouseholdMonth Month { get; set; } = default!;
-    [Parameter] public Category BudgetCategory { get; set; }
-    [Parameter] public EventCallback<bool> OnClose { get; set; }
-    private ElementReference element;
-    private string kind = "Expense";
-    private Category category = Category.Groceries;
-    private Member member;
-    private decimal amount;
-    private DateOnly date;
-    private bool preview, finished;
-    private string? error;
-    private string Title => Mode switch
-    {
-        Editor.Reset => "Reset demo?",
-        Editor.Budget => $"{BudgetCategory} · {Month.Start.ToString("MMMM", CultureInfo.InvariantCulture)}",
-        _ => preview ? "Review shared entry" : "Add shared entry"
-    };
+    [Parameter] public int Index { get; set; }
+    [Parameter] public Category? BudgetCategory { get; set; }
+    private string Id => BudgetCategory is null ? "entry" : $"limit-{BudgetCategory}";
+    private string Amount => BudgetCategory is { } c ? (Month.Limit(c) / 100m).ToString(CultureInfo.InvariantCulture) : "25";
     private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    protected override void OnInitialized()
-    {
-        date = Month.End;
-        amount = Mode == Editor.Budget ? Month.Limit(BudgetCategory) / 100m : 25m;
-    }
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await JS.InvokeVoidAsync("showHouseholdDialog", element);
-    }
-    private Task Cancel() => OnClose.InvokeAsync(false);
-    private async Task Continue()
-    {
-        if (amount < (Mode == Editor.Budget ? 0 : 0.01m) || amount > 999999.99m ||
-            amount * 100 != decimal.Truncate(amount * 100) || date < Month.Start || date > Month.End)
-        {
-            error = "Choose a date within the selected month and a valid amount in cents.";
-            return;
-        }
-        error = null;
-        if (Mode == Editor.Budget) await Save();
-        else preview = true;
-    }
-    private async Task Save()
-    {
-        if (finished) return;
-        finished = true;
-        long cents = (long)(amount * 100);
-        if (Mode == Editor.Entry) Month.Add(new Entry(date, cents, member, kind == "Expense" ? category : null));
-        if (Mode == Editor.Budget) Month.SetLimit(BudgetCategory, cents);
-        await OnClose.InvokeAsync(true);
-    }
 }

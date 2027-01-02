@@ -4,7 +4,7 @@ The first question for the household dashboard is "How much of what we put in th
 
 ## Phase 1 · Try the shared workflow locally
 
-**Available now.** This is a disposable Blazor demo for one browser session on your PC. There are three fictional months, September through November 2026. Alex and Sam are example names that the developer can select to simulate either side. They are not signed-in users.
+The original demo used one browser session. Phase 2 keeps the three fictional months from September through November 2026. Alex and Sam are sample contributors. New activity uses the signed-in member's username.
 
 From the repository root, start the demo with the .NET 10 SDK and ASP.NET Core 10 runtime installed.
 
@@ -12,47 +12,54 @@ From the repository root, start the demo with the .NET 10 SDK and ASP.NET Core 1
 dotnet run --project src/Finance.Web
 ```
 
-Open [the dashboard](http://127.0.0.1:5186/) on the same computer. Stop a foreground run with Ctrl+C. If the demo is already running, use the existing instance. To stop a background preview on Windows, locate the Finance.Web process for this checkout in Task Manager and end it before rebuilding.
+Open [the local sign-in page](https://localhost:7186/) on the same computer and create a test household. See [the certificate setup](../README.md) if necessary. Stop a foreground run with Ctrl+C. If the demo is already running, use the existing instance. To stop a background preview on Windows, locate the Finance.Web process for this checkout in Task Manager and end it before rebuilding.
 
 ### Walk through one transaction
 
 1. **Overview.** In November, Alex and Sam contributed $4,500.00 and recorded $2,869.60 in shared expenses. That leaves $1,630.40 of the month's contributions. The app does not know the actual bank balance or carry money forward.
-2. **Add entry.** Leave the example at $25 for groceries. Preview shows the date, amount, category, member and type. Back lets you revise the entry. Confirm adds it once. The remaining amount falls to $1,605.40 and groceries rise to $530.80.
+2. **Add entry.** Leave the example at $25 for groceries. Preview shows the date, amount, category, member and type. Back lets you revise the entry. Choose **Confirm entry**. The remaining amount falls to $1,605.40 and groceries rise to $530.80.
 3. **Budgets.** Edit the November grocery limit to $500. The $30.80 warning means spending exceeded the plan. Editing a limit does not move any money. Switch to October and verify its $650 limit is unchanged.
 4. **Activity.** Filter to contributions. These add money to the pool. Expenses take money out. The member on an expense means who recorded it, not who is owed a reimbursement.
-5. **Reset.** Use the circular arrow beside Sample data or reload the page. All changes disappear. Another tab has its own sample state.
+5. **Reset.** As owner, choose **Reset sample activity** in the footer. This restores the original months for everyone in this household. Reload the other session to see the change.
 
 ### Follow the code
 
 | File | What to inspect |
 | --- | --- |
-| [Program.cs](../src/Finance.Web/Program.cs) | Sets up the local listener and interactive Blazor components. The demo uses temporary keys. |
-| [DemoData.cs](../src/Finance.Web/DemoData.cs) | Creates a new fictional household history for each dashboard instance. |
-| [EditorDialog.razor](../src/Finance.Web/EditorDialog.razor) | Collects entries, checks the date and amount, previews fields and applies confirmed changes. |
+| [Program.cs](../src/Finance.Web/Program.cs) | Configures HTTPS, Identity, protected cookies and server-rendered Razor components. |
+| [DemoData.cs](../src/Finance.Web/DemoData.cs) | Creates a new fictional household history for each household. |
+| [EditorDialog.razor](../src/Finance.Web/EditorDialog.razor) | Collects entries and shows the preview using dialog.js. HouseholdActions.cs validates each submission on the server. |
 | [HouseholdMonth.cs](../src/Finance.Household/HouseholdMonth.cs) | Validates entries, adds integer CAD cents, and calculates the remaining pool and category totals. A contribution has no spending category. |
 | [Dashboard.razor](../src/Finance.Web/Dashboard.razor) | Displays those calculated values, supports month selection and filters activity. |
 | [Checks](../tests/Finance.Checks/Program.cs) | Exercises the household calculations and the existing personal ledger separately. |
 
-The dependency path is Finance.Web → Finance.Household. The existing Finance.Cli → Finance.Core path handles personal CSVs and SQLite separately. The web project has no connection to that database. The demo runs on the server, so form edits can reach the local process before confirmation. Never enter private information in this shared interface.
+The dependency path is Finance.Web → Finance.Household. The existing Finance.Cli → Finance.Core path handles personal CSVs and SQLite separately. The web project has no connection to that database. Never enter private information in this shared interface.
 
 ```powershell
 dotnet build FinanceManager.sln
 dotnet run --project tests/Finance.Checks
+dotnet run --project tests/Finance.WebChecks
 ```
 
 ## Phase 1.5 · Upgrade the runtime and prepare Windows hosting
 
-All five projects now use .NET 10. The development profile listens on port 5186. The published app can run separately on port 5286, either in a terminal or as a Windows service. Only this PC can connect. Both instances still use fictional data held in memory. Installing the service is a separate administrator action.
+The solution now has six .NET 10 projects including the Phase 2 web checks. The development profile uses HTTPS on port 7186. The published copy uses HTTPS on port 5286 in a terminal or as a Windows service. Both default to local access. Installing the service is a separate administrator action.
 
 Follow the [Windows hosting walkthrough](windows-service.md) to verify SDK selection, build, run the checks and test the published app. After registration, verify the service identity, startup mode, listener and behavior after restarting it.
 
 ## Phase 2 · Establish who can do what
 
-Add individual sign-ins, household membership, invitations, read-only and edit permissions, and removal of access. Replace the selectable fictional member with identity from the signed-in session. Keep developer tools separate from household membership. Use a supported, patched runtime and HTTPS before enabling access from other devices.
+**Available locally.** Create a household, invite a viewer or editor, change permissions and revoke access. The web app saves accounts and permissions separately from sample expenses. The [Phase 2 walkthrough](household-access.md) shows how to try both sides and trace the server checks.
 
-**Verify** with two independent browser sessions and a third nonmember. Test allowed actions and denied direct requests, including revoked sessions, attempted changes to another user's identity, and access to a different household. Check Windows and Safari on the Mac before relying on cross-device access.
+**Verify** with two browser sessions. The web checks also exercise a third nonmember, rejected requests, expired invitations and session revocation. Cross-device testing with Safari on the Mac still requires a separately configured home network service.
+
+## Phase 2.5 · Prepare for shared use
+
+Owners can promote another member to equal ownership. Everyone can manage their own password and recovery code. [Try the walkthrough](household-access.md) to test the access log, one-time invitation display, duplicate submission protection and password recovery. The first database upgrade checks and backs up the legacy account database before applying migrations.
 
 ## Phase 3 · Save shared records reliably
+
+Start without an assumed split. Agree on which costs are shared and review a month of actual spending together before choosing a funding method. Record who paid separately from who entered a purchase. A shared budget should work without sharing personal income.
 
 Add durable household storage, changes and corrections, shared goals, and backup and restore. Model reimbursements separately from purchases. Provide a preview of what is shared and with whom. The person administering the shared server can inspect data that reaches it. Only explicitly shared data belongs there.
 

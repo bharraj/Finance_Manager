@@ -2,17 +2,17 @@
 
 A local-first C# and SQLite starter for importing chequing and credit-card transactions, seeing a monthly CAD summary, and exporting a small report. No bank login, cloud sync, or paid service is required. The older DuckDB/Parquet and Python reporting design is a possible later phase, not a dependency of this starter.
 
-For the proposed family web app, see the [household privacy and development plan](docs/household-privacy.md). The current CLI has no separate logins or access controls. Keep personal ledgers separate.
+## Household dashboard · Phase 2.5
 
-## Household dashboard · Phase 1.5
+Use [separate household sign-ins](docs/household-access.md) for shared budgeting. The personal CLI still has no user isolation. Keep each person's private ledger on their own device and out of the web app. See the [privacy plan](docs/household-privacy.md).
 
 Install the [.NET 10 x64 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The repository selects stable SDK 10.0.405 or a newer patch in the 10.0.4xx band.
 
-Run `dotnet run --project src/Finance.Web` and open [the local dashboard](http://127.0.0.1:5186/). Try a contribution, preview an expense, or edit a monthly budget. This is a single-session demo with fictional data. Reloading resets all changes. No private ledger is connected.
+On Windows, check the local development certificate with `dotnet dev-certs https --check --trust`. If needed, use `dotnet dev-certs https --trust` and review the Windows prompt for the localhost development certificate.
 
-The [developer walkthrough and five-phase roadmap](docs/development-roadmap.md) traces a grocery expense from the form to the calculations and describes the checks for each future phase.
+Run `dotnet run --project src/Finance.Web` and open [the sign-in page](https://localhost:7186/) in Chrome on this PC. Choose **Create household**, then use **Members** to invite a second test user. Optional co-ownership, access history and one-time recovery codes are available. Set up your personal recovery code in **Settings**. Accounts and permissions persist. Sample entries and budgets are shared within each household and reset when the process restarts. **Use fictional financial data only.**
 
-The [Windows hosting guide](docs/windows-service.md) explains how to publish, test and optionally register a separate local service on port 5286. Both profiles remain restricted to this PC.
+The [developer walkthrough](docs/development-roadmap.md) traces a grocery expense and covers the next phases. The [Windows hosting guide](docs/windows-service.md) covers the optional HTTPS service on port 5286. By default, only this PC can connect.
 
 ## Personal CLI quickstart
 
@@ -63,7 +63,8 @@ The included parser expects a **normalized CSV**, not untouched TD bank files. T
 
 - `src/Finance.Core`: CSV normalization, SQLite ledger and summary export.
 - `src/Finance.Cli`: import, report and export commands.
-- `tests/Finance.Checks`: executable assertions, no test runner needed.
+- `src/Finance.Web` and `src/Finance.Household` provide sign-in, household permissions and the shared sample dashboard.
+- `tests/Finance.Checks` covers the ledger and household calculations. `tests/Finance.WebChecks` exercises household access with a temporary database.
 - `samples/synthetic`: only committed finance data; all rows are fabricated.
 
-**Next:** map real TD chequing and credit-card formats against redacted headers, then add a review queue. This branch does not implement bank-specific adapters, a desktop UI, subscription detection, or scheduled ingestion. Keep raw statements, local databases, secrets, and real exports out of Git.
+**Next for the CLI** — map real TD chequing and credit-card formats against redacted headers, then add a review queue. This branch does not implement bank-specific adapters, a desktop UI, subscription detection, or scheduled ingestion. Keep raw statements, local databases, secrets, and real exports out of Git.

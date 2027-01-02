@@ -187,7 +187,7 @@ try
         var valid = new Entry(new DateOnly(2028, 2, 29), 99, Member.Sam, Category.Transport);
         month.Add(valid);
         foreach (var bad in new[] { valid with { Cents = 0 }, valid with { Cents = -1 },
-            valid with { Date = valid.Date.AddDays(1) }, valid with { Member = (Member)999 } })
+            valid with { Date = valid.Date.AddDays(1) }, valid with { Member = new Member("") } })
         {
             try { month.Add(bad); }
             catch (ArgumentException) { continue; }
